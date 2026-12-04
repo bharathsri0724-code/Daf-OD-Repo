@@ -1,0 +1,248 @@
+﻿from dotenv import load_dotenv
+load_dotenv(override=True)
+
+import os
+import re
+from datetime import datetime, timezone
+from playwright.sync_api import sync_playwright
+from supabase import create_client
+
+SUPABASE_URL = os.environ["SUPABASE_URL"].strip()
+SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip()
+DAFABET_PROXY = os.getenv("DAFABET_PROXY")
+
+raw_urls = os.getenv(
+    "DAFABET_SPORTS_URLS",
+    "https://sports.playveer.com/in/sports/240-FOOT"
+)
+TARGET_URLS = [u.strip() for u in raw_urls.split(",") if u.strip()]
+
+supabase = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+
+
+def split_teams(description: str) -> tuple[str, str]:
+    for sep in [" vs ", " v ", " - "]:
+        if sep in description:
+            parts = description.split(sep, 1)
+            return parts[0].strip(), parts[1].strip()
+    return description.strip(), "Opponent"
+
+
+def extract_league(event_paths: list) -> str:
+    if not isinstance(event_paths, list) or not event_paths:
+        return "Football"
+    names = [p.get("description") for p in event_paths if isinstance(p, dict) and p.get("description")]
+    if len(names) >= 3:
+        return f"{names[1]} - {names[2]}"
+    return names[-1] if names else "Football"
+
+
+def extract_decimal_price(outcome: dict) -> float:
+    cp = outcome.get("consolidatedPrice")
+    if isinstance(cp, dict):
+        cur = cp.get("currentPrice")
+        if isinstance(cur, dict) and cur.get("decimal") is not None:
+            return float(cur["decimal"])
+
+    price = outcome.get("price")
+    if isinstance(price, dict):
+        val = price.get("decimal") or price.get("dec") or price.get("odds") or price.get("price")
+        if val is not None:
+            return float(val)
+    elif price is not None:
+        return float(price)
+
+    for k in ("decimalOdds", "odds", "dec"):
+        if outcome.get(k) is not None:
+            return float(outcome[k])
+    return 0.0
+
+
+def index_event(ev: dict, events_by_id: dict, market_to_event: dict, is_live: bool):
+    if not isinstance(ev, dict):
+        return
+    if ev.get("sportCode") and ev.get("sportCode") != "FOOT":
+        return
+
+    eid = ev.get("id")
+    desc = ev.get("description") or ""
+    if not eid or not desc:
+        return
+
+    home, away = split_teams(desc)
+    league = extract_league(ev.get("eventPaths") or [])
+    if is_live and not league.startswith("[LIVE] "):
+        league = f"[LIVE] {league}"
+
+    commence = ev.get("eventDate") or datetime.now(timezone.utc).isoformat()
+    events_by_id[str(eid)] = {
+        "match_id": str(eid),
+        "sport": league,
+        "home_team": home,
+        "away_team": away,
+        "commence_time": str(commence),
+    }
+
+    for m in ev.get("markets") or []:
+        if isinstance(m, dict) and m.get("id") is not None:
+            market_to_event[str(m["id"])] = str(eid)
+        elif isinstance(m, (int, str)):
+            market_to_event[str(m)] = str(eid)
+
+
+def parse_market_into_rows(
+    m: dict,
+    events_by_id: dict,
+    market_to_event: dict,
+    captured_rows: list,
+    fetched_at: str,
+):
+    if not isinstance(m, dict):
+        return
+    if m.get("status") not in (None, "open", "OPEN"):
+        return
+
+    period_id = m.get("periodId")
+    if period_id is not None and int(period_id) != 100:
+        return
+
+    m_desc = str(m.get("description") or "").strip().lower()
+    is_pure_totals = (
+        m_desc in ("total goals", "over/under", "over / under", "o/u", "match total", "total match goals")
+        or (
+            ("total" in m_desc or "over/under" in m_desc or "over / under" in m_desc)
+            and "match-bet" not in m_desc
+            and "result" not in m_desc
+            and "btts" not in m_desc
+            and not any(excl in m_desc for excl in ("team", "corner", "card", "booking", "half", "1st", "2nd", "player", "goal range"))
+        )
+    )
+    if not is_pure_totals:
+        return
+
+    mid = str(m.get("id") or "")
+    eid = str(m.get("eventId") or market_to_event.get(mid) or "")
+    ev_info = events_by_id.get(eid)
+    if not ev_info:
+        return
+
+    for out in m.get("outcomes") or []:
+        if not isinstance(out, dict):
+            continue
+        if out.get("hidden") or out.get("withdrawn"):
+            continue
+
+        o_desc = str(out.get("description") or out.get("name") or "").strip()
+        match_line = re.match(r"^(Over|Under)\s*[:\-]?\s*(\d+(?:\.\d+)?)$", o_desc, re.I)
+        if not match_line:
+            continue
+
+        side = match_line.group(1).capitalize()
+        point = float(match_line.group(2))
+        odds_val = extract_decimal_price(out)
+
+        if 1.5 <= point <= 6.5 and 1.02 <= odds_val <= 25.0:
+            captured_rows.append({
+                "match_id": ev_info["match_id"],
+                "sport": ev_info["sport"],
+                "home_team": ev_info["home_team"],
+                "away_team": ev_info["away_team"],
+                "commence_time": ev_info["commence_time"],
+                "bookmaker": "Dafabet",
+                "outcome_name": side,
+                "point": round(point, 2),
+                "odds": round(odds_val, 3),
+                "fetched_at": fetched_at,
+            })
+
+
+def collect_dafabet_odds():
+    fetched_at = datetime.now(timezone.utc).isoformat()
+    events_by_id = {}
+    market_to_event = {}
+    raw_markets = []
+
+    launch_kwargs = {"headless": True}
+    if DAFABET_PROXY:
+        launch_kwargs["proxy"] = {"server": DAFABET_PROXY}
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(**launch_kwargs)
+        context = browser.new_context(
+            user_agent=(
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            ),
+            locale="en-IN",
+            ignore_https_errors=True,
+        )
+        page = context.new_page()
+
+        def handle_response(response):
+            try:
+                ct = response.headers.get("content-type", "")
+                if "json" not in ct or response.status != 200:
+                    return
+                url = response.url
+                if "/xapi/rest/" not in url:
+                    return
+
+                data = response.json()
+
+                if "/xapi/rest/live/events" in url and isinstance(data, dict):
+                    for sp in data.get("sports") or []:
+                        if isinstance(sp, dict) and (sp.get("sportCode") == "FOOT" or sp.get("id") == 240):
+                            for ev in sp.get("events") or []:
+                                index_event(ev, events_by_id, market_to_event, is_live=True)
+                                for m in ev.get("markets") or []:
+                                    if isinstance(m, dict) and "outcomes" in m:
+                                        m.setdefault("eventId", ev.get("id"))
+                                        raw_markets.append(m)
+
+                elif "/xapi/rest/events" in url and isinstance(data, list):
+                    for ev in data:
+                        index_event(ev, events_by_id, market_to_event, is_live=False)
+                        for m in ev.get("markets") or []:
+                            if isinstance(m, dict) and "outcomes" in m:
+                                m.setdefault("eventId", ev.get("id"))
+                                raw_markets.append(m)
+
+                elif "/xapi/rest/markets/" in url and isinstance(data, list):
+                    raw_markets.extend(data)
+            except Exception:
+                pass
+
+        page.on("response", handle_response)
+
+        print(f"Navigating to {TARGET_URLS[0]} ...")
+        page.goto(TARGET_URLS[0], wait_until="domcontentloaded", timeout=45000)
+        page.wait_for_timeout(10000)
+
+        for _ in range(5):
+            page.mouse.wheel(0, 1400)
+            page.wait_for_timeout(1200)
+
+        browser.close()
+
+    captured_rows = []
+    for m in raw_markets:
+        parse_market_into_rows(m, events_by_id, market_to_event, captured_rows, fetched_at)
+
+    deduped = {}
+    for r in captured_rows:
+        key = (r["match_id"], r["outcome_name"], r["point"])
+        deduped[key] = r
+
+    rows = list(deduped.values())
+    print(
+        f"[{fetched_at}] Indexed Football events: {len(events_by_id)} | "
+        f"Markets inspected: {len(raw_markets)} | Captured O/U rows: {len(rows)}"
+    )
+
+    if rows:
+        supabase.table("prematch_totals").insert(rows).execute()
+        print(f"Inserted {len(rows)} rows into Supabase prematch_totals.")
+
+
+if __name__ == "__main__":
+    collect_dafabet_odds()

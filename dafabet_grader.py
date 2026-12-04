@@ -1,4 +1,6 @@
-﻿import os
+﻿from dotenv import load_dotenv
+load_dotenv()
+import os
 import requests
 from datetime import datetime, timezone
 from supabase import create_client
@@ -142,3 +144,4 @@ def grade_and_store_winning_odds():
 
 if __name__ == "__main__":
     grade_and_store_winning_odds()
+
