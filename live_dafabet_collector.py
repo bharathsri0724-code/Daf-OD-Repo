@@ -1,4 +1,5 @@
-﻿import os
+﻿import importlib.util
+import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,9 +17,8 @@ SUPABASE_KEY = (
     os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
     or os.environ.get("NEXT_PUBLIC_SUPABASE_ANON_KEY")
 )
-LIVE_ODDS_API_URL = os.environ.get("LIVE_DAFABET_ODDS_URL", "").strip()
 LIVE_SCORES_API_URL = os.environ.get(
-    "LIVE_SCORES_API_URL", "http://127.0.0.1:3000/api/live-scores"
+    "LIVE_SCORES_API_URL", "https://daf-od-repo.vercel.app/api/live-scores"
 ).strip()
 POLL_SECONDS = int(os.environ.get("LIVE_POLL_SECONDS", "20"))
 
@@ -26,6 +26,16 @@ if not SUPABASE_URL or not SUPABASE_KEY:
     raise RuntimeError("Missing Supabase URL or key in .env.local / environment")
 
 sb = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+
+def load_runner_module():
+    runner_path = Path(__file__).resolve().parent / "dafabet_auto_runner.py"
+    spec = importlib.util.spec_from_file_location("dafabet_auto_runner", runner_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Unable to load {runner_path}")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def fetch_live_scores_map() -> Dict[str, Dict[str, Any]]:
@@ -44,7 +54,6 @@ def fetch_live_scores_map() -> Dict[str, Dict[str, Any]]:
                     "minute": int(item.get("minute") or item.get("match_minute") or 0),
                     "home_goals": int(item.get("home_goals") or item.get("homeScore") or 0),
                     "away_goals": int(item.get("away_goals") or item.get("awayScore") or 0),
-                    "is_live": bool(item.get("isLive", True)),
                 }
                 score_map[mid] = info
                 score_map[norm] = info
@@ -53,74 +62,100 @@ def fetch_live_scores_map() -> Dict[str, Dict[str, Any]]:
     return score_map
 
 
-def fetch_live_odds_rows() -> List[Dict[str, Any]]:
-    if not LIVE_ODDS_API_URL:
-        return []
-    resp = requests.get(LIVE_ODDS_API_URL, timeout=12)
-    resp.raise_for_status()
-    data = resp.json()
-    return data if isinstance(data, list) else data.get("rows", [])
+def collect_live_rows_from_runner() -> List[Dict[str, Any]]:
+    runner = load_runner_module()
+    from playwright.sync_api import sync_playwright
 
+    sports_urls_raw = os.getenv("DAFABET_SPORTS_URLS", "https://sports.playveer.com/in/sports/240-FOOT")
+    urls = [u.strip() for u in sports_urls_raw.split(",") if u.strip()]
+    proxy = os.getenv("DAFABET_PROXY")
 
-def normalize_live_tick(
-    raw: Dict[str, Any], scores: Dict[str, Dict[str, Any]], now_iso: str
-) -> Dict[str, Any] | None:
-    raw_id = str(raw.get("match_id") or "").strip()
-    home_team = str(raw.get("home_team") or "").strip()
-    away_team = str(raw.get("away_team") or "").strip()
-    outcome_name = str(raw.get("outcome_name") or "").strip()
-    try:
-        point = float(raw.get("point"))
-        odds = float(raw.get("odds"))
-    except (TypeError, ValueError):
-        return None
+    events_by_id: Dict[str, Dict[str, Any]] = {}
+    market_to_event: Dict[str, str] = {}
+    live_event_ids: set[str] = set()
+    live_markets: List[Dict[str, Any]] = []
 
-    if not raw_id or not home_team or not away_team or odds <= 1.0:
-        return None
-    if outcome_name not in ("Over", "Under"):
-        return None
+    def handle_response(response):
+        try:
+            ct = (response.headers or {}).get("content-type", "").lower()
+            if "json" not in ct or response.status != 200:
+                return
+            data = response.json()
+            url = response.url or ""
+            if "/xapi/rest/live/events" in url and isinstance(data, dict):
+                evs = data.get("events") or data.get("data") or []
+                for ev in evs:
+                    if isinstance(ev, dict):
+                        runner.index_event(ev, events_by_id, market_to_event, is_live=True)
+                        eid = str(ev.get("id") or ev.get("eventId") or "")
+                        if eid:
+                            live_event_ids.add(eid)
+            elif isinstance(data, dict) and isinstance(data.get("markets"), list):
+                for m in data["markets"]:
+                    if isinstance(m, dict):
+                        live_markets.append(m)
+        except Exception:
+            pass
 
-    match_id = raw_id if raw_id.startswith("dafabet_") else f"dafabet_{raw_id}"
-    sc = scores.get(match_id) or scores.get(raw_id.removeprefix("dafabet_")) or {}
+    launch_kwargs: Dict[str, Any] = {"headless": True}
+    if proxy:
+        launch_kwargs["proxy"] = {"server": proxy}
 
-    minute = int(raw.get("match_minute") if raw.get("match_minute") is not None else sc.get("minute", 0))
-    h_goals = int(
-        raw.get("current_home_goals")
-        if raw.get("current_home_goals") is not None
-        else sc.get("home_goals", 0)
-    )
-    a_goals = int(
-        raw.get("current_away_goals")
-        if raw.get("current_away_goals") is not None
-        else sc.get("away_goals", 0)
-    )
+    with sync_playwright() as p:
+        browser = p.chromium.launch(**launch_kwargs)
+        context = browser.new_context(ignore_https_errors=True)
+        page = context.new_page()
+        page.on("response", handle_response)
+        for u in urls:
+            page.goto(u, wait_until="domcontentloaded", timeout=45000)
+            page.wait_for_timeout(4000)
+        browser.close()
 
-    return {
-        "match_id": match_id,
-        "sport": str(raw.get("sport") or "Football"),
-        "home_team": home_team,
-        "away_team": away_team,
-        "commence_time": raw.get("commence_time"),
-        "match_minute": max(0, min(120, minute)),
-        "current_home_goals": max(0, h_goals),
-        "current_away_goals": max(0, a_goals),
-        "bookmaker": "Dafabet",
-        "outcome_name": outcome_name,
-        "point": point,
-        "odds": odds,
-        "fetched_at": now_iso,
-    }
+    rows: List[Dict[str, Any]] = []
+    for m in live_markets:
+        parsed: List[Dict[str, Any]] = []
+        runner.parse_market_into_rows(m, events_by_id, market_to_event, parsed)
+        for r in parsed:
+            mid = str(r.get("match_id") or "")
+            raw_eid = mid.removeprefix("dafabet_")
+            if raw_eid in live_event_ids or "[LIVE]" in str(r.get("sport") or r.get("league") or ""):
+                rows.append(r)
+    return rows
 
 
 def run_once() -> int:
     now_iso = datetime.now(timezone.utc).isoformat()
     scores = fetch_live_scores_map()
-    raw_rows = fetch_live_odds_rows()
-    ticks = [
-        tick
-        for r in raw_rows
-        if (tick := normalize_live_tick(r, scores, now_iso)) is not None
-    ]
+    raw_rows = collect_live_rows_from_runner()
+
+    ticks: List[Dict[str, Any]] = []
+    for r in raw_rows:
+        mid = str(r.get("match_id") or "").strip()
+        home_team = str(r.get("home_team") or "").strip()
+        away_team = str(r.get("away_team") or "").strip()
+        outcome_name = str(r.get("outcome_name") or "").strip()
+        if not mid or not home_team or not away_team or outcome_name not in ("Over", "Under"):
+            continue
+
+        sc = scores.get(mid) or scores.get(mid.removeprefix("dafabet_")) or {}
+        ticks.append(
+            {
+                "match_id": mid if mid.startswith("dafabet_") else f"dafabet_{mid}",
+                "sport": str(r.get("sport") or r.get("league") or "Football"),
+                "home_team": home_team,
+                "away_team": away_team,
+                "commence_time": r.get("commence_time"),
+                "match_minute": max(0, min(120, int(sc.get("minute", 0)))),
+                "current_home_goals": max(0, int(sc.get("home_goals", 0))),
+                "current_away_goals": max(0, int(sc.get("away_goals", 0))),
+                "bookmaker": "Dafabet",
+                "outcome_name": outcome_name,
+                "point": float(r["point"]),
+                "odds": float(r["odds"]),
+                "fetched_at": now_iso,
+            }
+        )
+
     if not ticks:
         return 0
     sb.table("live_totals_ticks").insert(ticks).execute()
