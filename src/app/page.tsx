@@ -181,6 +181,46 @@ function matchesWindow(
   return line.minutes_to_kickoff > 0 && line.minutes_to_kickoff <= maxMins;
 }
 
+function deriveFinalScoreAndOutcome(
+  line: LineFeature,
+  liveMatch: LiveScoreItem | null
+): { finalScore: string | null; grade: LineFeature["grade_status"]; winOdds: number | null } {
+  let totalGoals: number | null = null;
+  let finalScore: string | null = line.final_score_label;
+
+  if (line.final_score_label) {
+    const m = line.final_score_label.match(/\((\d+)\s*goals?\)/i);
+    if (m) totalGoals = Number(m[1]);
+  } else if (liveMatch?.isCompleted) {
+    totalGoals = liveMatch.totalGoals;
+    finalScore = `${liveMatch.homeScore}-${liveMatch.awayScore} (${liveMatch.totalGoals} goals)`;
+  }
+
+  if (line.grade_status !== "PENDING") {
+    return {
+      finalScore,
+      grade: line.grade_status,
+      winOdds: line.winning_odds,
+    };
+  }
+
+  if (totalGoals === null || !Number.isFinite(totalGoals)) {
+    return { finalScore, grade: "PENDING", winOdds: null };
+  }
+
+  if (Math.abs(totalGoals - line.point) < 1e-6) {
+    return { finalScore, grade: "PUSH", winOdds: line.curr_odds };
+  }
+
+  const isOver = line.outcome_name.toLowerCase() === "over";
+  const won = isOver ? totalGoals > line.point : totalGoals < line.point;
+  return {
+    finalScore,
+    grade: won ? "WON" : "LOST",
+    winOdds: won ? line.curr_odds : null,
+  };
+}
+
 function clampPct(val: number): number {
   return Math.max(4, Math.min(96, val));
 }
@@ -934,11 +974,8 @@ export default function SportsbookTerminalPage() {
 
     for (const line of filteredLines) {
       const liveMatch = liveScoreByMatchId.get(line.match_id) ?? null;
-      const derivedFinal =
-        line.final_score_label ??
-        (liveMatch?.isCompleted
-          ? `${liveMatch.homeScore}-${liveMatch.awayScore} (${liveMatch.totalGoals} goals)`
-          : null);
+      const resolvedOutcome = deriveFinalScoreAndOutcome(line, liveMatch);
+      const derivedFinal = resolvedOutcome.finalScore;
 
       const existing = matchMap.get(line.match_id);
       if (existing) {
