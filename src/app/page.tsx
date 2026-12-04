@@ -1,68 +1,798 @@
-import Image from "next/image";
+﻿"use client";
 
-export default function Home() {
+import React, { useEffect, useMemo, useState } from "react";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
+import {
+  buildLineFeatures,
+  LineFeature,
+  RawResult,
+  RawTick,
+} from "@/lib/analytics";
+
+function formatInr(amount: number): string {
+  return `₹${amount.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function IconShield() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <svg className="w-6 h-6 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
+function IconRefresh({ spinning }: { spinning?: boolean }) {
+  return (
+    <svg
+      className={`w-3.5 h-3.5 text-cyan-300 ${spinning ? "animate-spin" : ""}`}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+      <path d="M16 16h5v5" />
+    </svg>
+  );
+}
+
+function IconLogout() {
+  return (
+    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </svg>
+  );
+}
+
+function IconFilter() {
+  return (
+    <svg className="w-3.5 h-3.5 text-fuchsia-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+    </svg>
+  );
+}
+
+function IconFlame() {
+  return (
+    <svg className="w-3.5 h-3.5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+    </svg>
+  );
+}
+
+function IconArrowDown() {
+  return (
+    <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+      <polyline points="7 7 17 17" />
+      <polyline points="17 7 17 17 7 17" />
+    </svg>
+  );
+}
+
+function IconArrowUp() {
+  return (
+    <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+      <polyline points="7 17 17 7" />
+      <polyline points="7 7 17 7 17 17" />
+    </svg>
+  );
+}
+
+function IconTrending() {
+  return (
+    <svg className="w-3.5 h-3.5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+      <polyline points="16 7 22 7 22 13" />
+    </svg>
+  );
+}
+
+export default function SportsbookTerminalPage() {
+  const supabase = useMemo(() => getSupabaseBrowserClient(), []);
+
+  const [authReady, setAuthReady] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const [emailInput, setEmailInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+
+  const [ticks, setTicks] = useState<RawTick[]>([]);
+  const [results, setResults] = useState<RawResult[]>([]);
+  const [loadingData, setLoadingData] = useState(false);
+  const [selectedLeague, setSelectedLeague] = useState("ALL");
+  const [selectedSide, setSelectedSide] = useState<"ALL" | "Over" | "Under">("ALL");
+  const [selectedPoint, setSelectedPoint] = useState<string>("ALL");
+  const [steamOnly, setSteamOnly] = useState(false);
+  const [selectedLineKey, setSelectedLineKey] = useState<string | null>(null);
+  const [stakeAmount, setStakeAmount] = useState<number>(1000);
+
+  async function writeAuditLog(
+    uid: string | null,
+    email: string,
+    eventType: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "LOGOUT"
+  ) {
+    try {
+      await supabase.from("login_audit_logs").insert({
+        user_id: uid,
+        email,
+        event_type: eventType,
+        user_agent:
+          typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 200) : "web",
+      });
+    } catch {
+      // Non-blocking audit write
+    }
+  }
+
+  async function checkSessionAndMfa() {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      setUserEmail(null);
+      setUserId(null);
+      setMfaRequired(false);
+      setAuthReady(true);
+      return;
+    }
+
+    setUserEmail(user.email ?? null);
+    setUserId(user.id);
+
+    const { data: aal } =
+      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+      const { data: factors } = await supabase.auth.mfa.listFactors();
+      const totp = factors?.totp?.[0];
+      if (totp) {
+        setMfaFactorId(totp.id);
+        setMfaRequired(true);
+        setAuthReady(true);
+        return;
+      }
+    }
+
+    setMfaRequired(false);
+    setAuthReady(true);
+  }
+
+  async function fetchMarketData() {
+    setLoadingData(true);
+    try {
+      const [{ data: tickRows }, { data: resultRows }] = await Promise.all([
+        supabase
+          .from("prematch_totals")
+          .select(
+            "match_id,sport,home_team,away_team,commence_time,bookmaker,outcome_name,point,odds,fetched_at"
+          )
+          .eq("bookmaker", "Dafabet")
+          .order("fetched_at", { ascending: true })
+          .limit(5000),
+        supabase
+          .from("prematch_results")
+          .select("match_id,home_goals,away_goals,total_goals"),
+      ]);
+
+      setTicks((tickRows as RawTick[]) ?? []);
+      setResults((resultRows as RawResult[]) ?? []);
+    } finally {
+      setLoadingData(false);
+    }
+  }
+
+  useEffect(() => {
+    checkSessionAndMfa();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      checkSessionAndMfa();
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (userId && !mfaRequired) {
+      fetchMarketData();
+    }
+  }, [userId, mfaRequired]);
+
+  async function handleSignIn(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthLoading(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: emailInput.trim(),
+        password: passwordInput,
+      });
+      if (error) {
+        await writeAuditLog(null, emailInput.trim() || "unknown", "LOGIN_FAILED");
+        setAuthError(error.message);
+        return;
+      }
+      await writeAuditLog(
+        data.user?.id ?? null,
+        data.user?.email ?? emailInput.trim(),
+        "LOGIN_SUCCESS"
+      );
+      await checkSessionAndMfa();
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function handleVerifyMfa(e: React.FormEvent) {
+    e.preventDefault();
+    if (!mfaFactorId) return;
+    setAuthError(null);
+    setAuthLoading(true);
+    try {
+      const challenge = await supabase.auth.mfa.challenge({
+        factorId: mfaFactorId,
+      });
+      if (challenge.error) {
+        setAuthError(challenge.error.message);
+        return;
+      }
+      const verify = await supabase.auth.mfa.verify({
+        factorId: mfaFactorId,
+        challengeId: challenge.data.id,
+        code: mfaCode.trim(),
+      });
+      if (verify.error) {
+        setAuthError(verify.error.message);
+        return;
+      }
+      setMfaCode("");
+      setMfaRequired(false);
+      await fetchMarketData();
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function handleLogout() {
+    if (userEmail) {
+      await writeAuditLog(userId, userEmail, "LOGOUT");
+    }
+    await supabase.auth.signOut();
+    setSelectedLineKey(null);
+  }
+
+  const allFeatures = useMemo(
+    () => buildLineFeatures(ticks, results),
+    [ticks, results]
+  );
+
+  const leagues = useMemo(() => {
+    const set = new Set(allFeatures.map((f) => f.league));
+    return ["ALL", ...Array.from(set).sort()];
+  }, [allFeatures]);
+
+  const points = useMemo(() => {
+    const set = new Set(allFeatures.map((f) => f.point.toFixed(2)));
+    return ["ALL", ...Array.from(set).sort((a, b) => Number(a) - Number(b))];
+  }, [allFeatures]);
+
+  const filteredLines = useMemo(() => {
+    return allFeatures.filter((line) => {
+      if (selectedLeague !== "ALL" && line.league !== selectedLeague) return false;
+      if (selectedSide !== "ALL" && line.outcome_name !== selectedSide) return false;
+      if (selectedPoint !== "ALL" && line.point.toFixed(2) !== selectedPoint)
+        return false;
+      if (steamOnly && line.float_move_pct > -2.0) return false;
+      return true;
+    });
+  }, [allFeatures, selectedLeague, selectedSide, selectedPoint, steamOnly]);
+
+  const matchCards = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        match_id: string;
+        league: string;
+        home_team: string;
+        away_team: string;
+        commence_time: string;
+        lines: LineFeature[];
+      }
+    >();
+
+    for (const line of filteredLines) {
+      const existing = map.get(line.match_id);
+      if (existing) {
+        existing.lines.push(line);
+      } else {
+        map.set(line.match_id, {
+          match_id: line.match_id,
+          league: line.league,
+          home_team: line.home_team,
+          away_team: line.away_team,
+          commence_time: line.commence_time,
+          lines: [line],
+        });
+      }
+    }
+
+    return Array.from(map.values());
+  }, [filteredLines]);
+
+  const activeLine = useMemo(() => {
+    if (!allFeatures.length) return null;
+    if (selectedLineKey) {
+      const found = allFeatures.find((x) => x.key === selectedLineKey);
+      if (found) return found;
+    }
+    return filteredLines[0] ?? allFeatures[0];
+  }, [allFeatures, filteredLines, selectedLineKey]);
+
+  const canvasBg =
+    "min-h-screen bg-[radial-gradient(ellipse_at_top_left,_#1e1b4b_0%,_#0b132b_48%,_#070c1b_100%)] text-slate-100 flex flex-col";
+
+  if (!authReady) {
+    return (
+      <div className={`${canvasBg} items-center justify-center`}>
+        <div className="px-4 py-2 rounded-full bg-indigo-950/80 border border-cyan-400/30 text-sm text-cyan-200 shadow-lg shadow-cyan-500/10">
+          Initializing secure session...
+        </div>
+      </div>
+    );
+  }
+
+  if (!userEmail || mfaRequired) {
+    return (
+      <div className={`${canvasBg} items-center justify-center p-4`}>
+        <div className="w-full max-w-md rounded-2xl bg-gradient-to-b from-[#172142] to-[#101830] border border-cyan-400/25 p-7 shadow-2xl shadow-indigo-950/80">
+          <div className="flex items-center gap-2.5 mb-2">
+            <div className="p-2 rounded-xl bg-gradient-to-br from-cyan-500/20 to-fuchsia-500/20 border border-cyan-400/30">
+              <IconShield />
+            </div>
+            <h1 className="text-xl font-bold tracking-tight bg-gradient-to-r from-cyan-300 via-emerald-300 to-fuchsia-300 bg-clip-text text-transparent">
+              OvrLine Terminal Auth
+            </h1>
+          </div>
+          <p className="text-xs text-slate-300/80 mb-6">
+            {mfaRequired
+              ? "Enter the 6-digit code from your authenticator app to complete MFA."
+              : "Sign in with your Supabase account to access live Over/Under float intelligence."}
           </p>
+
+          {authError && (
+            <div className="mb-4 rounded-lg bg-rose-500/15 border border-rose-400/40 px-3.5 py-2.5 text-xs text-rose-200">
+              {authError}
+            </div>
+          )}
+
+          {mfaRequired ? (
+            <form onSubmit={handleVerifyMfa} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-cyan-200 mb-1.5">
+                  Authenticator Code (TOTP)
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  placeholder="123456"
+                  className="w-full rounded-xl bg-[#0a1022] border border-indigo-400/30 px-3.5 py-2.5 text-sm tracking-widest text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="w-full rounded-xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-teal-300 hover:brightness-110 text-slate-950 font-bold py-2.5 text-sm shadow-lg shadow-cyan-500/20 transition disabled:opacity-50"
+              >
+                {authLoading ? "Verifying..." : "Verify 2FA Code"}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleSignIn} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-cyan-200 mb-1.5">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full rounded-xl bg-[#0a1022] border border-indigo-400/30 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-cyan-200 mb-1.5">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl bg-[#0a1022] border border-indigo-400/30 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="w-full rounded-xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-teal-300 hover:brightness-110 text-slate-950 font-bold py-2.5 text-sm shadow-lg shadow-cyan-500/20 transition disabled:opacity-50"
+              >
+                {authLoading ? "Signing in..." : "Sign In to Terminal"}
+              </button>
+            </form>
+          )}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      </div>
+    );
+  }
+
+  const steamCount = allFeatures.filter((f) => f.float_move_pct <= -2.0).length;
+  const estPayout = activeLine ? formatInr(stakeAmount * activeLine.curr_odds) : formatInr(0);
+  const estProfit = activeLine
+    ? formatInr(stakeAmount * (activeLine.curr_odds - 1))
+    : formatInr(0);
+
+  return (
+    <div className={canvasBg}>
+      <header className="border-b border-indigo-400/20 bg-gradient-to-r from-[#131b36] via-[#172042] to-[#11243b] px-5 py-3 flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-indigo-950/60">
+        <div className="flex items-center gap-3">
+          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-cyan-400 via-emerald-400 to-fuchsia-500 p-[1.5px] shadow-md shadow-cyan-500/20">
+            <div className="h-full w-full rounded-[10px] bg-[#0b1226] flex items-center justify-center text-cyan-300 font-extrabold text-xs">
+              O/U
+            </div>
+          </div>
+          <div>
+            <div className="text-sm font-extrabold tracking-wide bg-gradient-to-r from-cyan-300 via-emerald-200 to-fuchsia-300 bg-clip-text text-transparent">
+              OVRLINE QUANT TERMINAL
+            </div>
+            <div className="text-[11px] text-indigo-200/75">
+              Dafabet Pre-Match Totals (2.0 – 5.0) •{" "}
+              <span className="text-emerald-300 font-medium">Supabase RLS Active</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4 text-xs flex-wrap">
+          <div className="px-3 py-1 rounded-full bg-indigo-950/90 border border-indigo-400/25">
+            <span className="text-indigo-200/75">Tracked Lines: </span>
+            <span className="font-bold text-cyan-300">{allFeatures.length}</span>
+          </div>
+          <div className="px-3 py-1 rounded-full bg-emerald-950/60 border border-emerald-400/35">
+            <span className="text-emerald-200/80">Steam Moves (≤-2%): </span>
+            <span className="font-extrabold text-emerald-300">{steamCount}</span>
+          </div>
+          <div className="hidden sm:block px-3 py-1 rounded-full bg-fuchsia-950/50 border border-fuchsia-400/25 text-fuchsia-200">
+            {userEmail}
+          </div>
+          <button
+            onClick={fetchMarketData}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600/70 to-cyan-600/70 hover:from-indigo-500/80 hover:to-cyan-500/80 border border-cyan-400/30 px-3 py-1.5 text-xs font-semibold text-white transition"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+            <IconRefresh spinning={loadingData} />
+            Sync
+          </button>
+          <button
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-500/25 to-orange-500/25 hover:from-rose-500/35 hover:to-orange-500/35 text-rose-200 border border-rose-400/40 px-3 py-1.5 text-xs font-semibold transition"
+          >
+            <IconLogout />
+            Logout
+          </button>
+        </div>
+      </header>
+
+      <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1600px] w-full mx-auto">
+        <aside className="lg:col-span-3 rounded-2xl bg-gradient-to-b from-[#151f3d] to-[#0f172e] border border-indigo-400/20 p-4 space-y-5 h-fit shadow-xl shadow-indigo-950/50">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-fuchsia-200">
+            <IconFilter />
+            Market Filters
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-indigo-200/80 mb-1.5">
+              League
+            </label>
+            <select
+              value={selectedLeague}
+              onChange={(e) => setSelectedLeague(e.target.value)}
+              className="w-full rounded-xl bg-[#090f21] border border-indigo-400/30 px-3 py-2 text-xs text-cyan-100 focus:outline-none focus:border-cyan-400"
+            >
+              {leagues.map((lg) => (
+                <option key={lg} value={lg}>
+                  {lg === "ALL" ? "All Competitions" : lg}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-indigo-200/80 mb-1.5">
+              Side
+            </label>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(["ALL", "Over", "Under"] as const).map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setSelectedSide(s)}
+                  className={`rounded-xl py-1.5 text-xs font-bold border transition ${
+                    selectedSide === s
+                      ? "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 border-cyan-200 shadow-md shadow-cyan-500/20"
+                      : "bg-[#090f21] text-indigo-100 border-indigo-400/20 hover:border-cyan-400/40"
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-indigo-200/80 mb-1.5">
+              Goal Line
+            </label>
+            <select
+              value={selectedPoint}
+              onChange={(e) => setSelectedPoint(e.target.value)}
+              className="w-full rounded-xl bg-[#090f21] border border-indigo-400/30 px-3 py-2 text-xs text-cyan-100 focus:outline-none focus:border-cyan-400"
+            >
+              {points.map((pt) => (
+                <option key={pt} value={pt}>
+                  {pt === "ALL" ? "All Lines (2.0 – 5.0)" : `Line ${pt}`}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <label className="flex items-center justify-between rounded-xl bg-gradient-to-r from-amber-500/15 via-fuchsia-500/10 to-indigo-950/60 border border-amber-400/35 px-3 py-2.5 cursor-pointer hover:border-amber-300/60 transition">
+            <span className="flex items-center gap-2 text-xs font-semibold text-amber-200">
+              <IconFlame />
+              Steam Moves Only (≤ -2%)
+            </span>
+            <input
+              type="checkbox"
+              checked={steamOnly}
+              onChange={(e) => setSteamOnly(e.target.checked)}
+              className="accent-emerald-400 w-4 h-4"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+          </label>
+        </aside>
+
+        <section className="lg:col-span-6 space-y-3">
+          {matchCards.length === 0 ? (
+            <div className="rounded-2xl bg-[#131c38] border border-indigo-400/20 p-8 text-center text-xs text-indigo-200/80">
+              No matching Dafabet Over/Under lines found for the current filters.
+            </div>
+          ) : (
+            matchCards.map((match, idx) => {
+              const leagueAccents = [
+                "text-cyan-300 bg-cyan-500/15 border-cyan-400/30",
+                "text-fuchsia-300 bg-fuchsia-500/15 border-fuchsia-400/30",
+                "text-amber-300 bg-amber-500/15 border-amber-400/30",
+                "text-emerald-300 bg-emerald-500/15 border-emerald-400/30",
+              ];
+              const badgeStyle = leagueAccents[idx % leagueAccents.length];
+
+              return (
+                <div
+                  key={match.match_id}
+                  className="rounded-2xl bg-gradient-to-br from-[#162040] via-[#121b36] to-[#0e152b] border border-indigo-400/20 p-4 hover:border-cyan-400/45 shadow-lg shadow-indigo-950/50 transition"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div>
+                      <span
+                        className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${badgeStyle}`}
+                      >
+                        {match.league}
+                      </span>
+                      <h2 className="text-sm font-bold text-white mt-1.5">
+                        {match.home_team}{" "}
+                        <span className="text-fuchsia-400 font-semibold">vs</span>{" "}
+                        {match.away_team}
+                      </h2>
+                    </div>
+                    <div className="text-right text-[11px] text-indigo-200/70 bg-indigo-950/70 border border-indigo-400/15 px-2.5 py-1 rounded-lg">
+                      {new Date(match.commence_time).toLocaleString()}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {match.lines.map((line) => {
+                      const isSelected = activeLine?.key === line.key;
+                      const isShortening = line.float_move_pct < 0;
+                      const isDrifting = line.float_move_pct > 0;
+
+                      return (
+                        <button
+                          key={line.key}
+                          onClick={() => setSelectedLineKey(line.key)}
+                          className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-left border transition ${
+                            isSelected
+                              ? isShortening
+                                ? "bg-gradient-to-r from-emerald-500/25 via-teal-500/15 to-cyan-500/15 border-emerald-300 ring-1 ring-emerald-400/50 shadow-md shadow-emerald-500/15"
+                                : "bg-gradient-to-r from-indigo-500/25 via-fuchsia-500/15 to-amber-500/10 border-fuchsia-300 ring-1 ring-fuchsia-400/50 shadow-md shadow-fuchsia-500/15"
+                              : isShortening
+                              ? "bg-gradient-to-r from-emerald-950/55 to-[#0a1226] border-emerald-500/25 hover:border-emerald-400/60"
+                              : "bg-gradient-to-r from-indigo-950/60 to-[#0a1226] border-indigo-400/20 hover:border-cyan-400/45"
+                          }`}
+                        >
+                          <div>
+                            <div className="text-xs font-bold text-white">
+                              {line.outcome_name} {line.point.toFixed(2)}
+                            </div>
+                            <div className="text-[11px] text-indigo-200/75 flex items-center gap-1 mt-0.5">
+                              <span>Open {line.open_odds.toFixed(2)}</span>
+                              <span>•</span>
+                              <span className="text-cyan-300/90">
+                                {line.snapshots} ticks
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="text-right">
+                            <div
+                              className={`text-sm font-extrabold ${
+                                isShortening ? "text-emerald-300" : "text-cyan-200"
+                              }`}
+                            >
+                              {line.curr_odds.toFixed(2)}
+                            </div>
+                            <div
+                              className={`text-[11px] font-bold inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md mt-0.5 ${
+                                isShortening
+                                  ? "bg-emerald-500/20 text-emerald-300"
+                                  : isDrifting
+                                  ? "bg-amber-500/20 text-amber-300"
+                                  : "bg-slate-800 text-slate-300"
+                              }`}
+                            >
+                              {isShortening && <IconArrowDown />}
+                              {isDrifting && <IconArrowUp />}
+                              {line.float_move_pct > 0 ? "+" : ""}
+                              {line.float_move_pct.toFixed(2)}%
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </section>
+
+        <aside className="lg:col-span-3 rounded-2xl bg-gradient-to-b from-[#172142] via-[#121a34] to-[#0d1428] border border-cyan-400/25 p-4 space-y-4 h-fit shadow-xl shadow-indigo-950/60">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-200">
+            <IconTrending />
+            Edge & Float Slip
+          </div>
+
+          {!activeLine ? (
+            <div className="text-xs text-indigo-200/75">Select a line to inspect.</div>
+          ) : (
+            <>
+              <div className="rounded-xl bg-[#090f21] border border-indigo-400/25 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-white">
+                    {activeLine.home_team} vs {activeLine.away_team}
+                  </div>
+                  <span
+                    className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                      activeLine.grade_status === "WON"
+                        ? "bg-emerald-500/25 text-emerald-300 border border-emerald-400/40"
+                        : activeLine.grade_status === "LOST"
+                        ? "bg-rose-500/25 text-rose-300 border border-rose-400/40"
+                        : activeLine.grade_status === "PUSH"
+                        ? "bg-amber-500/25 text-amber-300 border border-amber-400/40"
+                        : "bg-indigo-500/20 text-indigo-200 border border-indigo-400/30"
+                    }`}
+                  >
+                    {activeLine.grade_status}
+                  </span>
+                </div>
+                <div
+                  className={`text-xs font-bold mt-1.5 ${
+                    activeLine.float_move_pct < 0 ? "text-emerald-300" : "text-cyan-300"
+                  }`}
+                >
+                  {activeLine.outcome_name} {activeLine.point.toFixed(2)} @{" "}
+                  {activeLine.curr_odds.toFixed(2)}
+                </div>
+                <div className="text-[11px] text-indigo-200/75 mt-1">
+                  Range: {activeLine.min_odds.toFixed(2)} –{" "}
+                  {activeLine.max_odds.toFixed(2)} ({activeLine.snapshots} snapshots)
+                </div>
+                {activeLine.final_score_label && (
+                  <div className="text-[11px] text-emerald-200 mt-1">
+                    Final: {activeLine.final_score_label}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded-xl bg-[#090f21] border border-indigo-400/25 p-2.5">
+                  <div className="text-[11px] text-indigo-200/70">Opening Odds</div>
+                  <div className="font-extrabold text-cyan-200 mt-0.5">
+                    {activeLine.open_odds.toFixed(2)}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#090f21] border border-indigo-400/25 p-2.5">
+                  <div className="text-[11px] text-indigo-200/70">Float Shift</div>
+                  <div
+                    className={`font-extrabold mt-0.5 ${
+                      activeLine.float_move_pct < 0
+                        ? "text-emerald-300"
+                        : activeLine.float_move_pct > 0
+                        ? "text-amber-300"
+                        : "text-slate-200"
+                    }`}
+                  >
+                    {activeLine.float_move_pct > 0 ? "+" : ""}
+                    {activeLine.float_move_pct.toFixed(2)}%
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#090f21] border border-fuchsia-400/25 p-2.5">
+                  <div className="text-[11px] text-fuchsia-200/75">AI Win Est.</div>
+                  <div className="font-extrabold text-fuchsia-300 mt-0.5">
+                    {activeLine.ai_win_pct.toFixed(1)}%
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#090f21] border border-emerald-400/25 p-2.5">
+                  <div className="text-[11px] text-emerald-200/75">Implied / Edge</div>
+                  <div
+                    className={`font-extrabold mt-0.5 ${
+                      activeLine.edge_pct >= 0 ? "text-emerald-300" : "text-rose-300"
+                    }`}
+                  >
+                    {activeLine.implied_pct.toFixed(1)}% /{" "}
+                    {activeLine.edge_pct > 0 ? "+" : ""}
+                    {activeLine.edge_pct.toFixed(1)}%
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-gradient-to-br from-[#0a1126] to-[#111c3a] border border-cyan-400/25 p-3 space-y-2.5">
+                <label className="block text-[11px] font-medium text-cyan-200/85">
+                  Simulated Stake (₹)
+                </label>
+                <input
+                  type="number"
+                  min={10}
+                  step={100}
+                  value={stakeAmount}
+                  onChange={(e) => setStakeAmount(Math.max(0, Number(e.target.value)))}
+                  className="w-full rounded-xl bg-[#162244] border border-cyan-400/35 px-3 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-emerald-300"
+                />
+                <div className="flex justify-between text-xs pt-1">
+                  <span className="text-indigo-200/75">Est. Profit</span>
+                  <span className="font-bold text-emerald-300">+{estProfit}</span>
+                </div>
+                <div className="flex justify-between text-xs">
+                  <span className="text-indigo-200/75">Total Return</span>
+                  <span className="font-extrabold text-cyan-200">{estPayout}</span>
+                </div>
+              </div>
+            </>
+          )}
+        </aside>
       </main>
     </div>
   );
