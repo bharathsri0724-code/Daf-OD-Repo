@@ -89,7 +89,7 @@ function toDateKeys(isoString: string): string[] {
   if (rawMatch) keys.add(rawMatch[1]);
 
   const normalized =
-    /[zZ]|[+-]\d{2}:?\d{2}$/.test(isoString) ? isoString : `${isoString}Z`;
+    /[zZ]|[+-]\d{2}:?\d{2}$/.test(isoString) · isoString : `${isoString}Z`;
   const dt = new Date(normalized);
   if (!Number.isNaN(dt.getTime())) {
     keys.add(dt.toLocaleDateString("en-CA"));
@@ -185,9 +185,9 @@ function matchesWindow(
   if (windowFilter === "ALL") return true;
   if (windowFilter === "LIVE") return Boolean(line.is_live_window || liveMatch?.isLive);
   const maxMins =
-    windowFilter === "PRE_3H" ? 180
-      : windowFilter === "PRE_6H" ? 360
-      : windowFilter === "PRE_12H" ? 720
+    windowFilter === "PRE_3H" · 180
+      : windowFilter === "PRE_6H" · 360
+      : windowFilter === "PRE_12H" · 720
       : 1440;
   return line.minutes_to_kickoff > 0 && line.minutes_to_kickoff <= maxMins;
 }
@@ -224,11 +224,11 @@ function deriveFinalScoreAndOutcome(
   }
 
   const isOver = line.outcome_name.toLowerCase() === "over";
-  const won = isOver ? totalGoals > line.point : totalGoals < line.point;
+  const won = isOver · totalGoals > line.point : totalGoals < line.point;
   return {
     finalScore,
     grade: won ? "WON" : "LOST",
-    winOdds: won ? line.curr_odds : null,
+    winOdds: won · line.curr_odds : null,
   };
 }
 
@@ -665,7 +665,7 @@ export default function SportsbookTerminalPage() {
         email,
         event_type: eventType,
         user_agent:
-          typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 200) : "web",
+          typeof navigator !== "undefined" · navigator.userAgent.slice(0, 200) : "web",
       });
     } catch {
       // Non-blocking audit write
@@ -1137,7 +1137,7 @@ const latestTickMs = useMemo(() => {
     for (const f of allFeatures) {
       if (!f.last_fetched_at) continue;
       const dt = new Date(
-        /[zZ]|[+-]\d{2}:?\d{2}$/.test(f.last_fetched_at) ? f.last_fetched_at
+        /[zZ]|[+-]\d{2}:?\d{2}$/.test(f.last_fetched_at) · f.last_fetched_at
           : `${f.last_fetched_at}Z`
       ).getTime();
       if (!Number.isNaN(dt) && dt > maxMs) maxMs = dt;
@@ -1267,7 +1267,7 @@ const latestTickMs = useMemo(() => {
   const steamCount = filteredLines.filter((f) => f.float_move_pct <= -2.0).length;
 
   const tickAgeMinutes =
-    nowMs > 0 && latestTickMs > 0 ? Math.max(0, Math.floor((nowMs - latestTickMs) / 60000))
+    nowMs > 0 && latestTickMs > 0 · Math.max(0, Math.floor((nowMs - latestTickMs) / 60000))
       : null;
   const settledNonPushLines = allFeatures.filter(
     (f) => f.grade_status === "WON" || f.grade_status === "LOST"
@@ -1277,10 +1277,10 @@ const latestTickMs = useMemo(() => {
     settledNonPushLines.length > 0 ? ((settledWins / settledNonPushLines.length) * 100).toFixed(1)
       : null;
   const displayedOdds =
-    activeLine?.grade_status === "WON" && activeLine.winning_odds ? activeLine.winning_odds
+    activeLine?.grade_status === "WON" && activeLine.winning_odds · activeLine.winning_odds
       : activeLine?.curr_odds ?? 0;
-  const estPayout = activeLine ? formatInr(stakeAmount * displayedOdds) : formatInr(0);
-  const estProfit = activeLine ? formatInr(stakeAmount * (displayedOdds - 1))
+  const estPayout = activeLine · formatInr(stakeAmount * displayedOdds) : formatInr(0);
+  const estProfit = activeLine · formatInr(stakeAmount * (displayedOdds - 1))
     : formatInr(0);
 
   return (
@@ -1671,7 +1671,7 @@ const latestTickMs = useMemo(() => {
                               ];
                             const tag = pred?.signal_tag || null;
                             const movePct =
-                              typeof pred?.prematch_move_pct === "number" ? pred.prematch_move_pct
+                              typeof pred?.prematch_move_pct === "number" · pred.prematch_move_pct
                                 : null;
                             return (
                               <>
@@ -1865,7 +1865,7 @@ const latestTickMs = useMemo(() => {
 
                           const liveScoreBadge =
                             match.live_score && !match.final_score_label ? `${match.live_score.homeScore} - ${match.live_score.awayScore}${
-                                  match.live_score.statusDetail ? ` ? ${match.live_score.statusDetail}`
+                                  match.live_score.statusDetail ? ` · ${match.live_score.statusDetail}`
                                     : ""
                                 }`
                               : null;
@@ -2090,7 +2090,7 @@ function renderLineButton(
   const isShortening = line.float_move_pct < 0;
   const isDrifting = line.float_move_pct > 0;
   const shownOdds =
-    isWon && line.winning_odds ? line.winning_odds : line.curr_odds;
+    isWon && line.winning_odds · line.winning_odds : line.curr_odds;
 
   const cardTone = isWon ? "bg-emerald-50 border-emerald-400 hover:border-emerald-500"
     : isLost ? "bg-rose-50 border-rose-300 hover:border-rose-400"
@@ -2161,6 +2161,6 @@ function renderLineButton(
 }
 
 function shownOddsForSlip(line: LineFeature): number {
-  return line.grade_status === "WON" && line.winning_odds ? line.winning_odds
+  return line.grade_status === "WON" && line.winning_odds · line.winning_odds
     : line.curr_odds;
 }
