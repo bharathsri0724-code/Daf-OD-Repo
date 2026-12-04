@@ -27,6 +27,32 @@ if not SUPABASE_URL or not SUPABASE_KEY:
 
 sb = create_client(SUPABASE_URL, SUPABASE_KEY)
 
+def _safe_upsert_live_predictions(rows):
+    if not rows:
+        return 0
+    payload = [dict(r) for r in rows]
+    while payload:
+        try:
+            sb.table("live_predictions").upsert(
+                payload, on_conflict="match_id,point,outcome_name"
+            ).execute()
+            return len(payload)
+        except Exception as exc:
+            msg = str(exc)
+            # Handle PGRST204: Could not find the '<col>' column of 'live_predictions'
+            if "PGRST204" in msg and "column of 'live_predictions'" in msg:
+                import re
+                m = re.search(r"Could not find the '([^']+)' column", msg)
+                if m:
+                    bad_col = m.group(1)
+                    for item in payload:
+                        item.pop(bad_col, None)
+                    continue
+            raise
+    return 0
+
+
+
 
 def poisson_pmf(k: int, lam: float) -> float:
     if k < 0 or lam <= 0:
