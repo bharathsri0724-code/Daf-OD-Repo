@@ -5,6 +5,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase";
 import {
   buildLineFeatures,
   LineFeature,
+  RawGradedOutcome,
   RawResult,
   RawTick,
 } from "@/lib/analytics";
@@ -111,7 +112,9 @@ export default function SportsbookTerminalPage() {
 
   const [ticks, setTicks] = useState<RawTick[]>([]);
   const [results, setResults] = useState<RawResult[]>([]);
+  const [gradedOutcomes, setGradedOutcomes] = useState<RawGradedOutcome[]>([]);
   const [loadingData, setLoadingData] = useState(false);
+  const [autoSync, setAutoSync] = useState(true);
   const [selectedLeague, setSelectedLeague] = useState("ALL");
   const [selectedSide, setSelectedSide] = useState<"ALL" | "Over" | "Under">("ALL");
   const [selectedPoint, setSelectedPoint] = useState<string>("ALL");
@@ -173,22 +176,30 @@ export default function SportsbookTerminalPage() {
   async function fetchMarketData() {
     setLoadingData(true);
     try {
-      const [{ data: tickRows }, { data: resultRows }] = await Promise.all([
-        supabase
-          .from("prematch_totals")
-          .select(
-            "match_id,sport,home_team,away_team,commence_time,bookmaker,outcome_name,point,odds,fetched_at"
-          )
-          .eq("bookmaker", "Dafabet")
-          .order("fetched_at", { ascending: true })
-          .limit(5000),
-        supabase
-          .from("prematch_results")
-          .select("match_id,home_goals,away_goals,total_goals"),
-      ]);
+      const [{ data: tickRows }, { data: resultRows }, { data: gradedRows }] =
+        await Promise.all([
+          supabase
+            .from("prematch_totals")
+            .select(
+              "match_id,sport,home_team,away_team,commence_time,bookmaker,outcome_name,point,odds,fetched_at"
+            )
+            .eq("bookmaker", "Dafabet")
+            .order("fetched_at", { ascending: true })
+            .limit(5000),
+          supabase
+            .from("prematch_results")
+            .select("match_id,home_goals,away_goals,total_goals"),
+          supabase
+            .from("graded_line_outcomes")
+            .select(
+              "match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds"
+            )
+            .limit(2000),
+        ]);
 
       setTicks((tickRows as RawTick[]) ?? []);
       setResults((resultRows as RawResult[]) ?? []);
+      setGradedOutcomes((gradedRows as RawGradedOutcome[]) ?? []);
     } finally {
       setLoadingData(false);
     }
@@ -209,6 +220,14 @@ export default function SportsbookTerminalPage() {
       fetchMarketData();
     }
   }, [userId, mfaRequired]);
+
+  useEffect(() => {
+    if (!userId || mfaRequired || !autoSync) return;
+    const interval = setInterval(() => {
+      fetchMarketData();
+    }, 60000);
+    return () => clearInterval(interval);
+  }, [userId, mfaRequired, autoSync]);
 
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
@@ -274,8 +293,8 @@ export default function SportsbookTerminalPage() {
   }
 
   const allFeatures = useMemo(
-    () => buildLineFeatures(ticks, results),
-    [ticks, results]
+    () => buildLineFeatures(ticks, results, gradedOutcomes),
+    [ticks, results, gradedOutcomes]
   );
 
   const leagues = useMemo(() => {
@@ -464,13 +483,15 @@ export default function SportsbookTerminalPage() {
               OVRLINE QUANT TERMINAL
             </div>
             <div className="text-[11px] text-indigo-200/75">
-              Dafabet Pre-Match Totals (2.0 – 5.0) •{" "}
-              <span className="text-emerald-300 font-medium">Supabase RLS Active</span>
+              Dafabet Live & Pre-Match Totals •{" "}
+              <span className="text-emerald-300 font-medium">
+                {gradedOutcomes.length} Graded Outcomes Learned
+              </span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-4 text-xs flex-wrap">
+        <div className="flex items-center gap-3 text-xs flex-wrap">
           <div className="px-3 py-1 rounded-full bg-indigo-950/90 border border-indigo-400/25">
             <span className="text-indigo-200/75">Tracked Lines: </span>
             <span className="font-bold text-cyan-300">{allFeatures.length}</span>
@@ -479,9 +500,16 @@ export default function SportsbookTerminalPage() {
             <span className="text-emerald-200/80">Steam Moves (≤-2%): </span>
             <span className="font-extrabold text-emerald-300">{steamCount}</span>
           </div>
-          <div className="hidden sm:block px-3 py-1 rounded-full bg-fuchsia-950/50 border border-fuchsia-400/25 text-fuchsia-200">
-            {userEmail}
-          </div>
+          <button
+            onClick={() => setAutoSync((v) => !v)}
+            className={`px-3 py-1 rounded-full border text-xs font-semibold transition ${
+              autoSync
+                ? "bg-cyan-500/20 border-cyan-400/40 text-cyan-200"
+                : "bg-slate-900/80 border-slate-700 text-slate-400"
+            }`}
+          >
+            Auto-Sync 60s: {autoSync ? "ON" : "OFF"}
+          </button>
           <button
             onClick={fetchMarketData}
             className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600/70 to-cyan-600/70 hover:from-indigo-500/80 hover:to-cyan-500/80 border border-cyan-400/30 px-3 py-1.5 text-xs font-semibold text-white transition"
@@ -634,14 +662,29 @@ export default function SportsbookTerminalPage() {
                           }`}
                         >
                           <div>
-                            <div className="text-xs font-bold text-white">
-                              {line.outcome_name} {line.point.toFixed(2)}
+                            <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                              <span>
+                                {line.outcome_name} {line.point.toFixed(2)}
+                              </span>
+                              {line.grade_status !== "PENDING" && (
+                                <span
+                                  className={`text-[9px] px-1.5 py-0.5 rounded font-extrabold ${
+                                    line.grade_status === "WON"
+                                      ? "bg-emerald-500/25 text-emerald-300"
+                                      : line.grade_status === "LOST"
+                                      ? "bg-rose-500/25 text-rose-300"
+                                      : "bg-amber-500/25 text-amber-300"
+                                  }`}
+                                >
+                                  {line.grade_status}
+                                </span>
+                              )}
                             </div>
                             <div className="text-[11px] text-indigo-200/75 flex items-center gap-1 mt-0.5">
                               <span>Open {line.open_odds.toFixed(2)}</span>
                               <span>•</span>
-                              <span className="text-cyan-300/90">
-                                {line.snapshots} ticks
+                              <span className="text-fuchsia-300/90">
+                                Pred {line.pred_winning_odds.toFixed(2)}
                               </span>
                             </div>
                           </div>
@@ -682,7 +725,7 @@ export default function SportsbookTerminalPage() {
         <aside className="lg:col-span-3 rounded-2xl bg-gradient-to-b from-[#172142] via-[#121a34] to-[#0d1428] border border-cyan-400/25 p-4 space-y-4 h-fit shadow-xl shadow-indigo-950/60">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-200">
             <IconTrending />
-            Edge & Float Slip
+            Edge & Predicted Odds Slip
           </div>
 
           {!activeLine ? (
@@ -718,10 +761,15 @@ export default function SportsbookTerminalPage() {
                 </div>
                 <div className="text-[11px] text-indigo-200/75 mt-1">
                   Range: {activeLine.min_odds.toFixed(2)} –{" "}
-                  {activeLine.max_odds.toFixed(2)} ({activeLine.snapshots} snapshots)
+                  {activeLine.max_odds.toFixed(2)} ({activeLine.snapshots} ticks)
                 </div>
+                {activeLine.winning_odds && (
+                  <div className="text-[11px] font-bold text-emerald-300 mt-1">
+                    Settled Winning Odds: {activeLine.winning_odds.toFixed(2)}
+                  </div>
+                )}
                 {activeLine.final_score_label && (
-                  <div className="text-[11px] text-emerald-200 mt-1">
+                  <div className="text-[11px] text-indigo-200 mt-0.5">
                     Final: {activeLine.final_score_label}
                   </div>
                 )}
@@ -734,24 +782,15 @@ export default function SportsbookTerminalPage() {
                     {activeLine.open_odds.toFixed(2)}
                   </div>
                 </div>
-                <div className="rounded-xl bg-[#090f21] border border-indigo-400/25 p-2.5">
-                  <div className="text-[11px] text-indigo-200/70">Float Shift</div>
-                  <div
-                    className={`font-extrabold mt-0.5 ${
-                      activeLine.float_move_pct < 0
-                        ? "text-emerald-300"
-                        : activeLine.float_move_pct > 0
-                        ? "text-amber-300"
-                        : "text-slate-200"
-                    }`}
-                  >
-                    {activeLine.float_move_pct > 0 ? "+" : ""}
-                    {activeLine.float_move_pct.toFixed(2)}%
+                <div className="rounded-xl bg-[#090f21] border border-fuchsia-400/30 p-2.5">
+                  <div className="text-[11px] text-fuchsia-200/75">Pred. Win Odds</div>
+                  <div className="font-extrabold text-fuchsia-300 mt-0.5">
+                    {activeLine.pred_winning_odds.toFixed(2)}
                   </div>
                 </div>
-                <div className="rounded-xl bg-[#090f21] border border-fuchsia-400/25 p-2.5">
-                  <div className="text-[11px] text-fuchsia-200/75">AI Win Est.</div>
-                  <div className="font-extrabold text-fuchsia-300 mt-0.5">
+                <div className="rounded-xl bg-[#090f21] border border-indigo-400/25 p-2.5">
+                  <div className="text-[11px] text-indigo-200/70">AI Win Prob.</div>
+                  <div className="font-extrabold text-white mt-0.5">
                     {activeLine.ai_win_pct.toFixed(1)}%
                   </div>
                 </div>
