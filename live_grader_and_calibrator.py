@@ -49,7 +49,7 @@ def grade_finished_matches() -> int:
     """Grade matches present in prematch_results against tracked lines."""
     results_resp = (
         sb.table("prematch_results")
-        .select("match_id,home_goals,away_goals,status")
+        .select("match_id,home_goals,away_goals")
         .limit(1000)
         .execute()
     )
@@ -58,7 +58,7 @@ def grade_finished_matches() -> int:
 
     for res in results:
         status = str(res.get("status") or "").upper()
-        if status and status not in ("FT", "FINISHED", "FINAL", "COMPLETED", "AET"):
+        if "status" in res and status and status not in ("FT", "FINISHED", "FINAL", "COMPLETED", "AET"):
             continue
         mid = str(res.get("match_id") or "").strip()
         if not mid:
@@ -97,7 +97,7 @@ def grade_finished_matches() -> int:
                 "point": pt,
                 "outcome_name": side,
                 "open_odds": series[0],
-                "close_odds": series[-1],
+                "closing_odds": series[-1],
                 "final_total_goals": total_goals,
                 "grade_status": status_grade,
                 "graded_at": datetime.now(timezone.utc).isoformat(),
@@ -114,7 +114,7 @@ def refresh_historical_line_stats() -> int:
     """Aggregate graded_line_outcomes into historical_line_stats."""
     rows_resp = (
         sb.table("graded_line_outcomes")
-        .select("point,outcome_name,open_odds,close_odds,grade_status")
+        .select("point,outcome_name,open_odds,closing_odds,grade_status")
         .limit(5000)
         .execute()
     )
@@ -129,7 +129,7 @@ def refresh_historical_line_stats() -> int:
             pt = round(float(r["point"]), 2)
             side = str(r["outcome_name"])
             o_open = float(r.get("open_odds") or 0)
-            o_close = float(r.get("close_odds") or 0)
+            o_close = float(r.get("closing_odds") or 0)
             move_pct = ((o_close - o_open) / o_open * 100.0) if o_open > 1 and o_close > 1 else 0.0
             bucket = "STEAM" if move_pct <= -2.0 else ("DRIFT" if move_pct >= 2.0 else "FLAT")
 
