@@ -45,11 +45,13 @@ export interface LineFeature {
   max_odds: number;
   float_move: number;
   float_move_pct: number;
+  clv_pct: number;
   snapshots: number;
-  implied_pct: number;
-  ai_win_pct: number;
-  pred_winning_odds: number;
-  edge_pct: number;
+  odds_history: number[];
+  raw_implied_pct: number;
+  no_vig_pct: number;
+  margin_pct: number;
+  empirical_win_pct: number | null;
   last_fetched_at: string;
   grade_status: GradeStatus;
   winning_odds: number | null;
@@ -66,12 +68,20 @@ export function buildLineFeatures(
   );
 
   const grouped = new Map<string, RawTick[]>();
+  const latestPairOdds = new Map<string, { over?: number; under?: number }>();
+
   for (const row of sorted) {
     if (row.bookmaker !== "Dafabet") continue;
-    const key = `${row.match_id}__${row.point}__${row.outcome_name}`;
+    const key = `${row.match_id}__${Number(row.point).toFixed(2)}__${row.outcome_name}`;
     const list = grouped.get(key) ?? [];
     list.push(row);
     grouped.set(key, list);
+
+    const pairKey = `${row.match_id}__${Number(row.point).toFixed(2)}`;
+    const pair = latestPairOdds.get(pairKey) ?? {};
+    if (row.outcome_name === "Over") pair.over = Number(row.odds);
+    if (row.outcome_name === "Under") pair.under = Number(row.odds);
+    latestPairOdds.set(pairKey, pair);
   }
 
   const gradedMap = new Map<string, RawResult>();
@@ -87,16 +97,12 @@ export function buildLineFeatures(
     );
   }
 
-  // Learn empirical win rate and average winning odds from stored historical outcomes
-  const winners = gradedOutcomes.filter((g) => g.is_winner);
-  const nonPushCount = gradedOutcomes.filter((g) => g.grade_status !== "PUSH").length;
-  const historicalWinRate =
-    nonPushCount >= 5 ? winners.length / nonPushCount : 0.5;
-  const avgHistoricalWinningOdds =
-    winners.length > 0
-      ? winners.reduce((acc, item) => acc + Number(item.winning_odds || 1.95), 0) /
-        winners.length
-      : 1.95;
+  const settledNonPush = gradedOutcomes.filter((g) => g.grade_status !== "PUSH");
+  const totalSettledWinners = settledNonPush.filter((g) => g.is_winner).length;
+  const overallEmpiricalWinRate =
+    settledNonPush.length > 0
+      ? Number(((totalSettledWinners / settledNonPush.length) * 100).toFixed(1))
+      : null;
 
   const features: LineFeature[] = [];
   for (const [key, list] of grouped.entries()) {
@@ -110,23 +116,23 @@ export function buildLineFeatures(
     const floatMove = Number((currOdds - openOdds).toFixed(3));
     const floatMovePct =
       openOdds > 0 ? Number((((currOdds - openOdds) / openOdds) * 100).toFixed(2)) : 0;
-    const impliedPct = currOdds > 0 ? Number((100 / currOdds).toFixed(1)) : 0;
+    const clvPct =
+      currOdds > 0 ? Number((((openOdds - currOdds) / currOdds) * 100).toFixed(2)) : 0;
+    const rawImpliedPct = currOdds > 0 ? Number((100 / currOdds).toFixed(1)) : 0;
 
-    // Predict win probability & fair winning odds for future/active lines
-    const steamAdjustment = Math.max(-8, Math.min(12, -floatMovePct * 1.15));
-    const depthAdjustment = Math.min(3, list.length * 0.25);
-    const aiWinPct = Number(
-      Math.max(
-        15,
-        Math.min(85, historicalWinRate * 100 + steamAdjustment + depthAdjustment)
-      ).toFixed(1)
-    );
+    const pairKey = `${first.match_id}__${Number(first.point).toFixed(2)}`;
+    const pair = latestPairOdds.get(pairKey);
+    let noVigPct = rawImpliedPct;
+    let marginPct = 0;
 
-    const fairOddsFromWinProb = aiWinPct > 0 ? 100 / aiWinPct : currOdds;
-    const predWinningOdds = Number(
-      (fairOddsFromWinProb * 0.65 + avgHistoricalWinningOdds * 0.35).toFixed(2)
-    );
-    const edgePct = Number((aiWinPct - impliedPct).toFixed(1));
+    if (pair?.over && pair?.under && pair.over > 1 && pair.under > 1) {
+      const impOver = 1 / pair.over;
+      const impUnder = 1 / pair.under;
+      const sumImp = impOver + impUnder;
+      marginPct = Number(((sumImp - 1) * 100).toFixed(2));
+      const sideImp = first.outcome_name === "Over" ? impOver : impUnder;
+      noVigPct = Number(((sideImp / sumImp) * 100).toFixed(1));
+    }
 
     const lookupKey = `${first.match_id}__${Number(first.point).toFixed(2)}__${first.outcome_name}`;
     const storedOutcome = outcomeByLineKey.get(lookupKey);
@@ -174,11 +180,13 @@ export function buildLineFeatures(
       max_odds: maxOdds,
       float_move: floatMove,
       float_move_pct: floatMovePct,
+      clv_pct: clvPct,
       snapshots: list.length,
-      implied_pct: impliedPct,
-      ai_win_pct: aiWinPct,
-      pred_winning_odds: predWinningOdds,
-      edge_pct: edgePct,
+      odds_history: oddsValues.slice(-12),
+      raw_implied_pct: rawImpliedPct,
+      no_vig_pct: noVigPct,
+      margin_pct: marginPct,
+      empirical_win_pct: overallEmpiricalWinRate,
       last_fetched_at: last.fetched_at,
       grade_status: gradeStatus,
       winning_odds: winningOdds,
