@@ -12,6 +12,18 @@ import {
   RawTick,
 } from "@/lib/analytics";
 
+type LivePredictionRow = {
+  match_id: string;
+  point: number;
+  outcome_name: "Over" | "Under" | string;
+  predicted_win_pct: number;
+  fair_odds: number;
+  edge_pct: number;
+  prematch_move_pct?: number | null;
+  signal_tag?: string | null;
+  updated_at?: string | null;
+};
+
 type WindowFilter = "ALL" | "LIVE" | "PRE_3H" | "PRE_6H" | "PRE_12H" | "PRE_24H";
 type BoardSortMode = "EDGE_DESC" | "STEAM_ASC" | "KICKOFF_ASC";
 
@@ -626,6 +638,7 @@ export default function SportsbookTerminalPage() {
   const [results, setResults] = useState<RawResult[]>([]);
   const [gradedOutcomes, setGradedOutcomes] = useState<RawGradedOutcome[]>([]);
   const [liveTicks, setLiveTicks] = useState<LiveRawTick[]>([]);
+  const [livePredictions, setLivePredictions] = useState<LivePredictionRow[]>([]);
   const [liveScores, setLiveScores] = useState<LiveScoreItem[]>([]);
   const [expandedLeagues, setExpandedLeagues] = useState<Record<string, boolean>>({});
   const [expandedMatchIds, setExpandedMatchIds] = useState<Record<string, boolean>>({});
@@ -1094,6 +1107,17 @@ const latestTickMs = useMemo(() => {
 
   const canvasBg =
     "min-h-screen bg-[#e4e7ec] text-neutral-900 flex flex-col selection:bg-neutral-800/15 selection:text-neutral-950";
+
+  const livePredictionMap = useMemo<Record<string, LivePredictionRow>>(() => {
+    const map: Record<string, LivePredictionRow> = {};
+    for (const row of livePredictions) {
+      const key = `${String(row.match_id)}|${Number(row.point).toFixed(2)}|${String(row.outcome_name)}`;
+      if (!map[key]) {
+        map[key] = row;
+      }
+    }
+    return map;
+  }, [livePredictions]);
 
   const liveFeatures = useMemo<LiveLineFeature[]>(() => {
     return buildLiveLineFeatures(liveTicks);
@@ -1608,15 +1632,55 @@ const latestTickMs = useMemo(() => {
                         <span className="text-neutral-600">
                           Win {lf.live_model_win_pct}% ? Ticks {lf.snapshots}
                         </span>
-                        <span
-                          className={
-                            lf.edge_pct > 0
-                              ? "font-bold text-emerald-700"
-                              : "font-semibold text-neutral-500"
-                          }
-                        >
-                          Edge {lf.edge_pct > 0 ? `+${lf.edge_pct}%` : `${lf.edge_pct}%`}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {(() => {
+                            const pred =
+                              livePredictionMap[
+                                `${String(lf.match_id)}|${Number(lf.point).toFixed(2)}|${String(lf.outcome_name)}`
+                              ] ||
+                              livePredictionMap[
+                                `dafabet_${String(lf.match_id).replace(/^dafabet_/, "")}|${Number(lf.point).toFixed(2)}|${String(lf.outcome_name)}`
+                              ];
+                            const tag = pred?.signal_tag || null;
+                            const movePct =
+                              typeof pred?.prematch_move_pct === "number"
+                                ? pred.prematch_move_pct
+                                : null;
+                            return (
+                              <>
+                                {movePct !== null && Math.abs(movePct) >= 0.5 && (
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px]">
+                                    Mv {movePct > 0 ? `+${movePct.toFixed(1)}%` : `${movePct.toFixed(1)}%`}
+                                  </span>
+                                )}
+                                {tag && (
+                                  <span
+                                    className={
+                                      tag.startsWith("STRONG")
+                                        ? "px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]"
+                                        : tag.startsWith("VALUE")
+                                        ? "px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-bold text-[10px]"
+                                        : tag === "AVOID"
+                                        ? "px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]"
+                                        : "px-1.5 py-0.5 rounded bg-neutral-200 text-neutral-700 font-semibold text-[10px]"
+                                    }
+                                  >
+                                    {tag}
+                                  </span>
+                                )}
+                                <span
+                                  className={
+                                    lf.edge_pct > 0
+                                      ? "font-bold text-emerald-700"
+                                      : "font-semibold text-neutral-500"
+                                  }
+                                >
+                                  Edge {lf.edge_pct > 0 ? `+${lf.edge_pct}%` : `${lf.edge_pct}%`}
+                                </span>
+                              </>
+                            );
+                          })()}
+                        </div>
                       </div>
                     </div>
                   ))}
