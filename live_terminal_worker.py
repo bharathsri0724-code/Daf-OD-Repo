@@ -57,7 +57,7 @@ def load_historical_hit_rates() -> Dict[Tuple[float, str, str], float]:
     """Build hit rate lookup by (point, outcome_name, move_bucket) from graded_line_outcomes."""
     res = (
         sb.table("graded_line_outcomes")
-        .select("point,outcome_name,grade_status,open_odds,close_odds")
+        .select("point,outcome_name,grade_status,open_odds,closing_odds")
         .in_("grade_status", ["WON", "LOST"])
         .limit(5000)
         .execute()
@@ -68,7 +68,7 @@ def load_historical_hit_rates() -> Dict[Tuple[float, str, str], float]:
             pt = round(float(row["point"]), 2)
             side = str(row["outcome_name"])
             o_open = float(row.get("open_odds") or 0)
-            o_close = float(row.get("close_odds") or 0)
+            o_close = float(row.get("closing_odds") or 0)
             move_pct = ((o_close - o_open) / o_open * 100.0) if o_open > 1 and o_close > 1 else 0.0
             bucket = "STEAM" if move_pct <= -2.0 else ("DRIFT" if move_pct >= 2.0 else "FLAT")
             stats[(pt, side, bucket)][1] += 1
@@ -85,7 +85,7 @@ def load_historical_hit_rates() -> Dict[Tuple[float, str, str], float]:
 
 
 def load_prematch_baselines(match_ids: List[str]) -> Dict[Tuple[str, float, str], Tuple[float, float, float]]:
-    """Return {(match_id, point, outcome_name): (open_odds, close_odds, move_pct)}."""
+    """Return {(match_id, point, outcome_name): (open_odds, closing_odds, move_pct)}."""
     if not match_ids:
         return {}
     clean_ids = list({m if m.startswith("dafabet_") else f"dafabet_{m}" for m in match_ids})
@@ -214,7 +214,7 @@ def generate_and_store_predictions() -> int:
                 "match_minute": minute,
                 "score_label": f"{h_goals}-{a_goals}",
                 "prematch_open_odds": pre_open,
-                "prematch_close_odds": pre_close,
+                "prematch_closing_odds": pre_close,
                 "prematch_move_pct": pre_move,
                 "live_odds": curr_odds,
                 "fair_odds": fair_odds,

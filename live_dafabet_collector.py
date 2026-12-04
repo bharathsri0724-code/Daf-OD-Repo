@@ -1,9 +1,10 @@
 ﻿import importlib.util
 import os
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from dotenv import load_dotenv
 from supabase import create_client
 
@@ -34,11 +35,17 @@ def load_runner_module():
     return mod
 
 
+def parse_line_point(raw_line: str) -> Optional[float]:
+    nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", raw_line or "")]
+    if not nums:
+        return None
+    val = sum(nums) / len(nums)
+    return round(val, 2)
+
+
 def extract_live_score_and_minute(ev: Dict[str, Any]) -> Tuple[int, int, int]:
-    """Extract (match_minute, home_goals, away_goals) from live event payload."""
     clock = ev.get("clock") if isinstance(ev.get("clock"), dict) else {}
-    minute = int(clock.get("minutes") or 0)
-    minute = max(0, min(120, minute))
+    minute = max(0, min(120, int(clock.get("minutes") or 0)))
 
     home_id = None
     away_id = None
@@ -71,6 +78,95 @@ def extract_live_score_and_minute(ev: Dict[str, Any]) -> Tuple[int, int, int]:
     return minute, home_goals, away_goals
 
 
+def parse_live_market(
+    m: Dict[str, Any],
+    events_by_id: Dict[str, Dict[str, Any]],
+    market_to_event: Dict[str, str],
+    runner: Any,
+    fetched_at: str,
+) -> List[Dict[str, Any]]:
+    if not isinstance(m, dict):
+        return []
+    status = str(m.get("status") or "").lower()
+    if status and status not in ("open", "active", "suspended_display", ""):
+        if status not in ("open",):
+            return []
+
+    m_desc = str(m.get("description") or "").strip().lower()
+    is_totals = (
+        m_desc in ("total goals", "over/under", "over / under", "o/u", "match total", "total match goals")
+        or (
+            ("total" in m_desc or "over/under" in m_desc or "over / under" in m_desc)
+            and not any(
+                excl in m_desc
+                for excl in (
+                    "team",
+                    "home",
+                    "away",
+                    "corner",
+                    "card",
+                    "booking",
+                    "half",
+                    "1st",
+                    "2nd",
+                    "player",
+                    "goal range",
+                    "asian",
+                )
+            )
+        )
+    )
+    if not is_totals:
+        return []
+
+    mid = str(m.get("id") or "")
+    eid = str(m.get("eventId") or market_to_event.get(mid) or "")
+    ev_info = events_by_id.get(eid)
+    if not ev_info:
+        return []
+
+    rows: List[Dict[str, Any]] = []
+    for out in m.get("outcomes") or []:
+        if not isinstance(out, dict):
+            continue
+        if out.get("hidden") or out.get("withdrawn"):
+            continue
+
+        o_desc = str(out.get("description") or out.get("name") or "").strip()
+        side_match = re.match(r"^(Over|Under)\b(.*)$", o_desc, re.I)
+        if not side_match:
+            continue
+
+        side = side_match.group(1).capitalize()
+        line_str = side_match.group(2).strip()
+        if not line_str and m.get("handicap") is not None:
+            line_str = str(m.get("handicap"))
+        if not line_str and out.get("handicap") is not None:
+            line_str = str(out.get("handicap"))
+
+        point = parse_line_point(line_str)
+        if point is None:
+            continue
+
+        odds_val = float(runner.extract_decimal_price(out) or 0.0)
+        if 0.5 <= point <= 9.5 and 1.01 <= odds_val <= 100.0:
+            rows.append(
+                {
+                    "match_id": ev_info["match_id"],
+                    "sport": ev_info["sport"],
+                    "home_team": ev_info["home_team"],
+                    "away_team": ev_info["away_team"],
+                    "commence_time": ev_info["commence_time"],
+                    "bookmaker": "Dafabet",
+                    "outcome_name": side,
+                    "point": point,
+                    "odds": round(odds_val, 3),
+                    "fetched_at": fetched_at,
+                }
+            )
+    return rows
+
+
 def collect_live_rows_from_runner(fetched_at: str) -> Tuple[List[Dict[str, Any]], Dict[str, Tuple[int, int, int]]]:
     runner = load_runner_module()
     from playwright.sync_api import sync_playwright
@@ -94,7 +190,9 @@ def collect_live_rows_from_runner(fetched_at: str) -> Tuple[List[Dict[str, Any]]
         eid = str(ev.get("id") or "").strip()
         if not eid:
             return
-        is_live_ev = force_live or bool(ev.get("isLive") or ev.get("inPlay") or ev.get("clock") or ev.get("currentPeriodNumber"))
+        is_live_ev = force_live or bool(
+            ev.get("isLive") or ev.get("inPlay") or ev.get("clock") or ev.get("currentPeriodNumber")
+        )
         runner.index_event(ev, events_by_id, market_to_event, is_live=is_live_ev)
         if is_live_ev:
             live_event_ids.add(eid)
@@ -151,7 +249,7 @@ def collect_live_rows_from_runner(fetched_at: str) -> Tuple[List[Dict[str, Any]]
 
     captured_rows: List[Dict[str, Any]] = []
     for m in raw_markets:
-        runner.parse_market_into_rows(m, events_by_id, market_to_event, captured_rows, fetched_at)
+        captured_rows.extend(parse_live_market(m, events_by_id, market_to_event, runner, fetched_at))
 
     deduped: Dict[Tuple[str, str, float], Dict[str, Any]] = {}
     for r in captured_rows:
