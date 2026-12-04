@@ -3,8 +3,7 @@ import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List
-import requests
+from typing import Any, Dict, List, Tuple
 from dotenv import load_dotenv
 from supabase import create_client
 
@@ -17,13 +16,10 @@ SUPABASE_KEY = (
     os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
     or os.environ.get("NEXT_PUBLIC_SUPABASE_ANON_KEY")
 )
-LIVE_SCORES_API_URL = os.environ.get(
-    "LIVE_SCORES_API_URL", "https://daf-od-repo.vercel.app/api/live-scores"
-).strip()
-POLL_SECONDS = int(os.environ.get("LIVE_POLL_SECONDS", "20"))
+POLL_SECONDS = int(os.environ.get("LIVE_POLL_SECONDS", "25"))
 
 if not SUPABASE_URL or not SUPABASE_KEY:
-    raise RuntimeError("Missing Supabase URL or key in .env.local / environment")
+    raise RuntimeError("Missing Supabase credentials in .env.local / .env")
 
 sb = create_client(SUPABASE_URL, SUPABASE_KEY)
 
@@ -38,62 +34,101 @@ def load_runner_module():
     return mod
 
 
-def fetch_live_scores_map() -> Dict[str, Dict[str, Any]]:
-    score_map: Dict[str, Dict[str, Any]] = {}
-    try:
-        resp = requests.get(LIVE_SCORES_API_URL, timeout=8)
-        if resp.ok:
-            payload = resp.json()
-            items = payload if isinstance(payload, list) else payload.get("matches", [])
-            for item in items:
-                mid = str(item.get("match_id") or item.get("id") or "").strip()
-                if not mid:
-                    continue
-                norm = mid.removeprefix("dafabet_")
-                info = {
-                    "minute": int(item.get("minute") or item.get("match_minute") or 0),
-                    "home_goals": int(item.get("home_goals") or item.get("homeScore") or 0),
-                    "away_goals": int(item.get("away_goals") or item.get("awayScore") or 0),
-                }
-                score_map[mid] = info
-                score_map[norm] = info
-    except Exception as exc:
-        print(f"[live-scores] fallback ({exc})")
-    return score_map
+def extract_live_score_and_minute(ev: Dict[str, Any]) -> Tuple[int, int, int]:
+    """Extract (match_minute, home_goals, away_goals) from live event payload."""
+    clock = ev.get("clock") if isinstance(ev.get("clock"), dict) else {}
+    minute = int(clock.get("minutes") or 0)
+    minute = max(0, min(120, minute))
+
+    home_id = None
+    away_id = None
+    opponents = ev.get("opponents") if isinstance(ev.get("opponents"), list) else []
+    if len(opponents) >= 1 and isinstance(opponents[0], dict):
+        home_id = opponents[0].get("id")
+    if len(opponents) >= 2 and isinstance(opponents[1], dict):
+        away_id = opponents[1].get("id")
+
+    home_goals = 0
+    away_goals = 0
+    scores_obj = ev.get("scores") if isinstance(ev.get("scores"), dict) else {}
+    score_list = scores_obj.get("score") if isinstance(scores_obj.get("score"), list) else []
+
+    for idx, entry in enumerate(score_list):
+        if not isinstance(entry, dict):
+            continue
+        pts = int(float(entry.get("points") or entry.get("formattedPoints") or 0))
+        oid = entry.get("opponentId")
+        if home_id is not None and oid == home_id:
+            home_goals = pts
+        elif away_id is not None and oid == away_id:
+            away_goals = pts
+        elif home_id is None and away_id is None:
+            if idx == 0:
+                home_goals = pts
+            elif idx == 1:
+                away_goals = pts
+
+    return minute, home_goals, away_goals
 
 
-def collect_live_rows_from_runner() -> List[Dict[str, Any]]:
+def collect_live_rows_from_runner(fetched_at: str) -> Tuple[List[Dict[str, Any]], Dict[str, Tuple[int, int, int]]]:
     runner = load_runner_module()
     from playwright.sync_api import sync_playwright
 
-    sports_urls_raw = os.getenv("DAFABET_SPORTS_URLS", "https://sports.playveer.com/in/sports/240-FOOT")
-    urls = [u.strip() for u in sports_urls_raw.split(",") if u.strip()]
+    default_live_urls = "https://sports.playveer.com/in/live/sport/240-FOOT"
+    live_urls_raw = os.getenv("DAFABET_LIVE_URLS") or default_live_urls
+    urls = [u.strip() for u in live_urls_raw.split(",") if u.strip()]
     proxy = os.getenv("DAFABET_PROXY")
 
     events_by_id: Dict[str, Dict[str, Any]] = {}
     market_to_event: Dict[str, str] = {}
     live_event_ids: set[str] = set()
-    live_markets: List[Dict[str, Any]] = []
+    event_state_by_id: Dict[str, Tuple[int, int, int]] = {}
+    raw_markets: List[Dict[str, Any]] = []
+
+    def register_event(ev: Dict[str, Any], force_live: bool = False):
+        if not isinstance(ev, dict):
+            return
+        if ev.get("sportCode") and ev.get("sportCode") != "FOOT":
+            return
+        eid = str(ev.get("id") or "").strip()
+        if not eid:
+            return
+        is_live_ev = force_live or bool(ev.get("isLive") or ev.get("inPlay") or ev.get("clock") or ev.get("currentPeriodNumber"))
+        runner.index_event(ev, events_by_id, market_to_event, is_live=is_live_ev)
+        if is_live_ev:
+            live_event_ids.add(eid)
+            event_state_by_id[eid] = extract_live_score_and_minute(ev)
+        for m in ev.get("markets") or []:
+            if isinstance(m, dict) and "outcomes" in m:
+                m.setdefault("eventId", ev.get("id"))
+                raw_markets.append(m)
 
     def handle_response(response):
         try:
-            ct = (response.headers or {}).get("content-type", "").lower()
+            ct = (response.headers or {}).get("content-type", "")
             if "json" not in ct or response.status != 200:
                 return
+            url = response.url
+            if "/xapi/rest/" not in url:
+                return
+
             data = response.json()
-            url = response.url or ""
+
             if "/xapi/rest/live/events" in url and isinstance(data, dict):
-                evs = data.get("events") or data.get("data") or []
-                for ev in evs:
-                    if isinstance(ev, dict):
-                        runner.index_event(ev, events_by_id, market_to_event, is_live=True)
-                        eid = str(ev.get("id") or ev.get("eventId") or "")
-                        if eid:
-                            live_event_ids.add(eid)
-            elif isinstance(data, dict) and isinstance(data.get("markets"), list):
-                for m in data["markets"]:
+                for sp in data.get("sports") or []:
+                    if isinstance(sp, dict) and (sp.get("sportCode") == "FOOT" or sp.get("id") == 240):
+                        for ev in sp.get("events") or []:
+                            register_event(ev, force_live=True)
+
+            elif "/xapi/rest/events" in url and isinstance(data, list):
+                for ev in data:
+                    register_event(ev, force_live=("includeliveevents=true" in url.lower()))
+
+            elif "/xapi/rest/markets/" in url and isinstance(data, list):
+                for m in data:
                     if isinstance(m, dict):
-                        live_markets.append(m)
+                        raw_markets.append(m)
         except Exception:
             pass
 
@@ -108,25 +143,35 @@ def collect_live_rows_from_runner() -> List[Dict[str, Any]]:
         page.on("response", handle_response)
         for u in urls:
             page.goto(u, wait_until="domcontentloaded", timeout=45000)
-            page.wait_for_timeout(4000)
+            page.wait_for_timeout(7000)
+            for _ in range(5):
+                page.mouse.wheel(0, 1400)
+                page.wait_for_timeout(1200)
         browser.close()
 
-    rows: List[Dict[str, Any]] = []
-    for m in live_markets:
-        parsed: List[Dict[str, Any]] = []
-        runner.parse_market_into_rows(m, events_by_id, market_to_event, parsed)
-        for r in parsed:
-            mid = str(r.get("match_id") or "")
-            raw_eid = mid.removeprefix("dafabet_")
-            if raw_eid in live_event_ids or "[LIVE]" in str(r.get("sport") or r.get("league") or ""):
-                rows.append(r)
-    return rows
+    captured_rows: List[Dict[str, Any]] = []
+    for m in raw_markets:
+        runner.parse_market_into_rows(m, events_by_id, market_to_event, captured_rows, fetched_at)
+
+    deduped: Dict[Tuple[str, str, float], Dict[str, Any]] = {}
+    for r in captured_rows:
+        mid = str(r.get("match_id") or "")
+        raw_eid = mid.removeprefix("dafabet_")
+        sport_label = str(r.get("sport") or r.get("league") or "")
+        if raw_eid in live_event_ids or "[LIVE]" in sport_label:
+            key = (mid, str(r["outcome_name"]), float(r["point"]))
+            deduped[key] = r
+
+    print(
+        f"[{fetched_at}] Live Football events: {len(live_event_ids)} | "
+        f"Markets inspected: {len(raw_markets)} | Live O/U rows: {len(deduped)}"
+    )
+    return list(deduped.values()), event_state_by_id
 
 
 def run_once() -> int:
     now_iso = datetime.now(timezone.utc).isoformat()
-    scores = fetch_live_scores_map()
-    raw_rows = collect_live_rows_from_runner()
+    raw_rows, event_state_by_id = collect_live_rows_from_runner(now_iso)
 
     ticks: List[Dict[str, Any]] = []
     for r in raw_rows:
@@ -137,7 +182,8 @@ def run_once() -> int:
         if not mid or not home_team or not away_team or outcome_name not in ("Over", "Under"):
             continue
 
-        sc = scores.get(mid) or scores.get(mid.removeprefix("dafabet_")) or {}
+        raw_eid = mid.removeprefix("dafabet_")
+        minute, h_goals, a_goals = event_state_by_id.get(raw_eid, (0, 0, 0))
         ticks.append(
             {
                 "match_id": mid if mid.startswith("dafabet_") else f"dafabet_{mid}",
@@ -145,9 +191,9 @@ def run_once() -> int:
                 "home_team": home_team,
                 "away_team": away_team,
                 "commence_time": r.get("commence_time"),
-                "match_minute": max(0, min(120, int(sc.get("minute", 0)))),
-                "current_home_goals": max(0, int(sc.get("home_goals", 0))),
-                "current_away_goals": max(0, int(sc.get("away_goals", 0))),
+                "match_minute": minute,
+                "current_home_goals": h_goals,
+                "current_away_goals": a_goals,
                 "bookmaker": "Dafabet",
                 "outcome_name": outcome_name,
                 "point": float(r["point"]),

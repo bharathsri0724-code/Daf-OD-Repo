@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from supabase import create_client
 
 import live_dafabet_collector as collector
+import live_grader_and_calibrator as calibrator
 
 for env_file in [".env.local", ".env"]:
     if Path(env_file).exists():
@@ -236,13 +237,19 @@ def generate_and_store_predictions() -> int:
 
 def main() -> None:
     print(f"Starting Automated Live Odds & Prediction Worker (interval={POLL_SECONDS}s)...")
+    cycle = 0
     while True:
+        cycle += 1
         try:
             ticks_inserted = collector.run_once()
             preds_updated = generate_and_store_predictions()
+            cal_msg = ""
+            if cycle % 10 == 1:
+                g_cnt, s_cnt = calibrator.run_calibration_cycle()
+                cal_msg = f" | Graded: {g_cnt}, Stats: {s_cnt}"
             print(
                 f"[{datetime.now().strftime('%H:%M:%S')}] "
-                f"Live ticks inserted: {ticks_inserted} | Predictions updated: {preds_updated}"
+                f"Live ticks inserted: {ticks_inserted} | Predictions updated: {preds_updated}{cal_msg}"
             )
         except Exception as exc:
             print(f"[{datetime.now().strftime('%H:%M:%S')}] Worker error: {exc}")
