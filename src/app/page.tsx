@@ -640,6 +640,7 @@ export default function SportsbookTerminalPage() {
   const [minOdds, setMinOdds] = useState<number>(1.01);
   const [maxOdds, setMaxOdds] = useState<number>(100.0);
   const [steamOnly, setSteamOnly] = useState(false);
+  const [positiveEdgeOnly, setPositiveEdgeOnly] = useState(false);
   const [selectedLineKey, setSelectedLineKey] = useState<string | null>(null);
   const [stakeAmount, setStakeAmount] = useState<number>(1000);
 
@@ -952,6 +953,7 @@ export default function SportsbookTerminalPage() {
         return false;
       if (line.curr_odds < minOdds || line.curr_odds > maxOdds) return false;
       if (steamOnly && line.float_move_pct > -2.0) return false;
+      if (positiveEdgeOnly && line.edge_pct <= 0) return false;
       return true;
     });
   }, [
@@ -1178,6 +1180,14 @@ export default function SportsbookTerminalPage() {
   }
 
   const steamCount = filteredLines.filter((f) => f.float_move_pct <= -2.0).length;
+  const settledNonPushLines = allFeatures.filter(
+    (f) => f.grade_status === "WON" || f.grade_status === "LOST"
+  );
+  const settledWins = settledNonPushLines.filter((f) => f.grade_status === "WON").length;
+  const hitRatePct =
+    settledNonPushLines.length > 0
+      ? ((settledWins / settledNonPushLines.length) * 100).toFixed(1)
+      : null;
   const displayedOdds =
     activeLine?.grade_status === "WON" && activeLine.winning_odds
       ? activeLine.winning_odds
@@ -1308,6 +1318,14 @@ export default function SportsbookTerminalPage() {
               <span>Steam</span>
               <span className="font-bold">{steamCount}</span>
             </div>
+            {hitRatePct !== null && (
+              <div className="h-7 px-3 rounded-full bg-[#eef2f6] border border-[#cbd5e1] text-neutral-900 inline-flex items-center gap-1">
+                <span>Hit Rate</span>
+                <span className="font-bold text-emerald-700">
+                  {hitRatePct}% ({settledWins}/{settledNonPushLines.length})
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </header>
