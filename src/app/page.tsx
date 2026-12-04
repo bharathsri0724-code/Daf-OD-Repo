@@ -227,8 +227,8 @@ function deriveFinalScoreAndOutcome(
   const won = isOver ? totalGoals > line.point : totalGoals < line.point;
   return {
     finalScore,
-    grade: won &bull; "WON" : "LOST",
-    winOdds: won &bull; line.curr_odds : null,
+    grade: won ? "WON" : "LOST",
+    winOdds: won ? line.curr_odds : null,
   };
 }
 
@@ -311,11 +311,11 @@ function CollapsibleCalendarPicker({
           <span>
             Calendar & Dates{" "}
             <span className="font-mono font-normal text-neutral-600">
-              {selectedDate &bull; `(${selectedDate})` : `(${allDates.length})`}
+              {selectedDate ? `(${selectedDate})` : `(${allDates.length})`}
             </span>
           </span>
           <span className="text-[11px] font-mono text-neutral-700 bg-[#f1f5f9] border border-[#cbd5e1] px-2 py-0.5 rounded-md">
-            {isOpen &bull; "Hide ▲" : "Expand ▼"}
+            {isOpen ? "Hide ▲" : "Expand ▼"}
           </span>
         </button>
       </div>
@@ -384,11 +384,11 @@ function CollapsibleCalendarPicker({
                 <button
                   key={cell.dateKey}
                   type="button"
-                  onClick={() => onSelectDate(isSelected &bull; "" : cell.dateKey!)}
+                  onClick={() => onSelectDate(isSelected ? "" : cell.dateKey!)}
                   title={`${cell.dateKey} (${count} lines)`}
                   className={`h-8 rounded-lg flex flex-col items-center justify-center border text-[11px] font-mono transition ${
-                    isSelected &bull; "bg-neutral-900 text-white border-neutral-900 font-bold"
-                      : count > 0 &bull; "bg-[#f1f5f9] text-neutral-900 border-neutral-400 hover:border-neutral-700"
+                    isSelected ? "bg-neutral-900 text-white border-neutral-900 font-bold"
+                      : count > 0 ? "bg-[#f1f5f9] text-neutral-900 border-neutral-400 hover:border-neutral-700"
                       : "bg-[#f8fafc] text-neutral-400 border-[#e2e8f0] hover:border-[#cbd5e1]"
                   }`}
                 >
@@ -396,7 +396,7 @@ function CollapsibleCalendarPicker({
                   {count > 0 && (
                     <span
                       className={`text-[8px] leading-none mt-0.5 ${
-                        isSelected &bull; "text-emerald-300 font-bold" : "text-emerald-700 font-semibold"
+                        isSelected ? "text-emerald-300 font-bold" : "text-emerald-700 font-semibold"
                       }`}
                     >
                       {count}
@@ -419,9 +419,9 @@ function CollapsibleCalendarPicker({
                     <button
                       key={dKey}
                       type="button"
-                      onClick={() => onSelectDate(active &bull; "" : dKey)}
+                      onClick={() => onSelectDate(active ? "" : dKey)}
                       className={`px-2 py-0.5 rounded-md text-[10px] font-mono border transition ${
-                        active &bull; "bg-neutral-900 text-white border-neutral-900 font-bold"
+                        active ? "bg-neutral-900 text-white border-neutral-900 font-bold"
                           : "bg-[#f8fafc] text-neutral-800 border-[#cbd5e1] hover:border-neutral-600"
                       }`}
                     >
@@ -445,7 +445,7 @@ function LineAnatomyBar({ line }: { line: LineFeature }) {
   const nowPos = clampPct(((line.curr_odds - low) / span) * 100);
   const fairPos = clampPct(((line.fair_odds - low) / span) * 100);
   const confidenceLabel =
-    line.snapshots >= 5 ? "HIGH DEPTH" : line.snapshots >= 3 &bull; "BUILDING" : "LOW DATA";
+    line.snapshots >= 5 ? "HIGH DEPTH" : line.snapshots >= 3 ? "BUILDING" : "LOW DATA";
 
   return (
     <div className="rounded-xl bg-[#ffffff] border border-[#cbd5e1] p-3 space-y-2">
@@ -531,7 +531,7 @@ function IconShield() {
 function IconRefresh({ spinning }: { spinning?: boolean }) {
   return (
     <svg
-      className={`w-3.5 h-3.5 text-neutral-700 ${spinning &bull; "animate-spin" : ""}`}
+      className={`w-3.5 h-3.5 text-neutral-700 ${spinning ? "animate-spin" : ""}`}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -601,7 +601,7 @@ function IconTrending() {
 function IconChevron({ open }: { open: boolean }) {
   return (
     <svg
-      className={`w-4 h-4 text-neutral-600 transition-transform ${open &bull; "rotate-180" : ""}`}
+      className={`w-4 h-4 text-neutral-600 transition-transform ${open ? "rotate-180" : ""}`}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -665,7 +665,7 @@ export default function SportsbookTerminalPage() {
         email,
         event_type: eventType,
         user_agent:
-          typeof navigator !== "undefined" &bull; navigator.userAgent.slice(0, 200) : "web",
+          typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 200) : "web",
       });
     } catch {
       // Non-blocking audit write
@@ -1187,7 +1187,7 @@ const latestTickMs = useMemo(() => {
             </h1>
           </div>
           <p className="text-xs text-neutral-600 mb-6">
-            {mfaRequired &bull; "Enter the 6-digit code from your authenticator app to complete MFA."
+            {mfaRequired ? "Enter the 6-digit code from your authenticator app to complete MFA."
               : "Sign in to access Dafabet totals, steam drift, live scores, and settlement analytics."}
           </p>
 
@@ -1219,7 +1219,7 @@ const latestTickMs = useMemo(() => {
                 disabled={authLoading}
                 className="w-full rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold py-2.5 text-sm transition disabled:opacity-50"
               >
-                {authLoading &bull; "Verifying..." : "Verify 2FA Code"}
+                {authLoading ? "Verifying..." : "Verify 2FA Code"}
               </button>
             </form>
           ) : (
@@ -1255,7 +1255,7 @@ const latestTickMs = useMemo(() => {
                 disabled={authLoading}
                 className="w-full rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold py-2.5 text-sm transition disabled:opacity-50"
               >
-                {authLoading &bull; "Signing in..." : "Sign In to Terminal"}
+                {authLoading ? "Signing in..." : "Sign In to Terminal"}
               </button>
             </form>
           )}
@@ -1277,7 +1277,7 @@ const latestTickMs = useMemo(() => {
     settledNonPushLines.length > 0 ? ((settledWins / settledNonPushLines.length) * 100).toFixed(1)
       : null;
   const displayedOdds =
-    activeLine?.grade_status === "WON" && activeLine.winning_odds &bull; activeLine.winning_odds
+    activeLine?.grade_status === "WON" && activeLine.winning_odds ? activeLine.winning_odds
       : activeLine?.curr_odds ?? 0;
   const estPayout = activeLine ? formatInr(stakeAmount * displayedOdds) : formatInr(0);
   const estProfit = activeLine ? formatInr(stakeAmount * (displayedOdds - 1))
@@ -1321,11 +1321,11 @@ const latestTickMs = useMemo(() => {
             <button
               onClick={() => setAutoSync((v) => !v)}
               className={`h-8 px-3 rounded-xl border text-xs font-mono font-semibold inline-flex items-center transition ${
-                autoSync &bull; "bg-emerald-50 border-emerald-300 text-emerald-900"
+                autoSync ? "bg-emerald-50 border-emerald-300 text-emerald-900"
                   : "bg-[#f1f5f9] border-[#cbd5e1] text-neutral-500"
               }`}
             >
-              60s Sync: {autoSync &bull; "ON" : "OFF"}
+              60s Sync: {autoSync ? "ON" : "OFF"}
             </button>
             <button
               onClick={fetchMarketData}
@@ -1350,7 +1350,7 @@ const latestTickMs = useMemo(() => {
             <button
               onClick={() => setActiveTab("MARKETS")}
               className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
-                activeTab === "MARKETS" &bull; "bg-neutral-900 text-white shadow-2xs"
+                activeTab === "MARKETS" ? "bg-neutral-900 text-white shadow-2xs"
                   : "text-neutral-700 hover:text-neutral-950"
               }`}
             >
@@ -1359,7 +1359,7 @@ const latestTickMs = useMemo(() => {
             <button
               onClick={() => setActiveTab("LIVE_FEED")}
               className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
-                activeTab === "LIVE_FEED" &bull; "bg-rose-700 text-white shadow-2xs"
+                activeTab === "LIVE_FEED" ? "bg-rose-700 text-white shadow-2xs"
                   : "text-neutral-700 hover:text-neutral-950"
               }`}
             >
@@ -1368,7 +1368,7 @@ const latestTickMs = useMemo(() => {
             <button
               onClick={() => setActiveTab("RESULTS")}
               className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
-                activeTab === "RESULTS" &bull; "bg-amber-700 text-white shadow-2xs"
+                activeTab === "RESULTS" ? "bg-amber-700 text-white shadow-2xs"
                   : "text-neutral-700 hover:text-neutral-950"
               }`}
             >
@@ -1377,7 +1377,7 @@ const latestTickMs = useMemo(() => {
             <button
               onClick={() => setActiveTab("SETTLED")}
               className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
-                activeTab === "SETTLED" &bull; "bg-emerald-700 text-white shadow-2xs"
+                activeTab === "SETTLED" ? "bg-emerald-700 text-white shadow-2xs"
                   : "text-neutral-700 hover:text-neutral-950"
               }`}
             >
@@ -1464,7 +1464,7 @@ const latestTickMs = useMemo(() => {
                     type="button"
                     onClick={() => setWindowFilter(opt.key)}
                     className={`rounded-xl py-1.5 px-2 text-xs font-semibold border transition ${
-                      active &bull; "bg-neutral-900 text-white border-neutral-900 font-bold"
+                      active ? "bg-neutral-900 text-white border-neutral-900 font-bold"
                         : "bg-white text-neutral-800 border-[#cbd5e1] hover:border-neutral-500"
                     }`}
                   >
@@ -1493,7 +1493,7 @@ const latestTickMs = useMemo(() => {
             >
               {leagues.map((lg) => (
                 <option key={lg} value={lg}>
-                  {lg === "ALL" &bull; "All Competitions" : lg}
+                  {lg === "ALL" ? "All Competitions" : lg}
                 </option>
               ))}
             </select>
@@ -1509,7 +1509,7 @@ const latestTickMs = useMemo(() => {
                   key={s}
                   onClick={() => setSelectedSide(s)}
                   className={`rounded-xl py-1.5 text-xs font-semibold border transition ${
-                    selectedSide === s &bull; "bg-neutral-900 text-white border-neutral-900 font-bold"
+                    selectedSide === s ? "bg-neutral-900 text-white border-neutral-900 font-bold"
                       : "bg-white text-neutral-800 border-[#cbd5e1] hover:border-neutral-500"
                   }`}
                 >
@@ -1530,7 +1530,7 @@ const latestTickMs = useMemo(() => {
             >
               {points.map((pt) => (
                 <option key={pt} value={pt}>
-                  {pt === "ALL" &bull; "All Lines (0.5 – 9.5+)" : `Line ${pt}`}
+                  {pt === "ALL" ? "All Lines (0.5 – 9.5+)" : `Line ${pt}`}
                 </option>
               ))}
             </select>
@@ -1671,13 +1671,13 @@ const latestTickMs = useMemo(() => {
                               ];
                             const tag = pred?.signal_tag || null;
                             const movePct =
-                              typeof pred?.prematch_move_pct === "number" &bull; pred.prematch_move_pct
+                              typeof pred?.prematch_move_pct === "number" ? pred.prematch_move_pct
                                 : null;
                             return (
                               <>
                                 {movePct !== null && Math.abs(movePct) >= 0.5 && (
                                   <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px]">
-                                    Mv {movePct > 0 &bull; `+${movePct.toFixed(1)}%` : `${movePct.toFixed(1)}%`}
+                                    Mv {movePct > 0 ? `+${movePct.toFixed(1)}%` : `${movePct.toFixed(1)}%`}
                                   </span>
                                 )}
                                 {tag && (
@@ -1685,7 +1685,7 @@ const latestTickMs = useMemo(() => {
                                     className={
                                       tag.startsWith("STRONG") ? "px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]"
                                         : tag.startsWith("VALUE") ? "px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-bold text-[10px]"
-                                        : tag === "AVOID" &bull; "px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]"
+                                        : tag === "AVOID" ? "px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]"
                                         : "px-1.5 py-0.5 rounded bg-neutral-200 text-neutral-700 font-semibold text-[10px]"
                                     }
                                   >
@@ -1694,11 +1694,11 @@ const latestTickMs = useMemo(() => {
                                 )}
                                 <span
                                   className={
-                                    lf.edge_pct > 0 &bull; "font-bold text-emerald-700"
+                                    lf.edge_pct > 0 ? "font-bold text-emerald-700"
                                       : "font-semibold text-neutral-500"
                                   }
                                 >
-                                  Edge {lf.edge_pct > 0 &bull; `+${lf.edge_pct}%` : `${lf.edge_pct}%`}
+                                  Edge {lf.edge_pct > 0 ? `+${lf.edge_pct}%` : `${lf.edge_pct}%`}
                                 </span>
                               </>
                             );
@@ -1772,11 +1772,11 @@ const latestTickMs = useMemo(() => {
               </span>
               <span className="text-neutral-600 ml-2">
                 ({leagueGroups.length} Leagues)
-                {activeTab === "RESULTS" &bull; " • Finished Results" : ""}
-                {activeTab === "LIVE_FEED" &bull; " • Live Feed" : ""}
-                {windowFilter !== "ALL" &bull; ` • ${windowFilter}` : ""}
-                {selectedDate &bull; ` • ${selectedDate}` : ""}
-                {searchQuery &bull; ` • "${searchQuery}"` : ""}
+                {activeTab === "RESULTS" ? " • Finished Results" : ""}
+                {activeTab === "LIVE_FEED" ? " • Live Feed" : ""}
+                {windowFilter !== "ALL" ? ` • ${windowFilter}` : ""}
+                {selectedDate ? ` • ${selectedDate}` : ""}
+                {searchQuery ? ` • "${searchQuery}"` : ""}
               </span>
             </div>
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -1850,7 +1850,7 @@ const latestTickMs = useMemo(() => {
                         </span>
                         <span className="text-[11px] font-mono text-neutral-700 bg-white px-2.5 py-0.5 rounded-full border border-[#cbd5e1] tabular-nums">
                           {group.matches.length}{" "}
-                          {group.matches.length === 1 &bull; "match" : "matches"}
+                          {group.matches.length === 1 ? "match" : "matches"}
                         </span>
                       </div>
                       <IconChevron open={isLeagueOpen} />
@@ -1865,7 +1865,7 @@ const latestTickMs = useMemo(() => {
 
                           const liveScoreBadge =
                             match.live_score && !match.final_score_label ? `${match.live_score.homeScore} - ${match.live_score.awayScore}${
-                                  match.live_score.statusDetail &bull; ` · ${match.live_score.statusDetail}`
+                                  match.live_score.statusDetail ? ` · ${match.live_score.statusDetail}`
                                     : ""
                                 }`
                               : null;
@@ -1914,7 +1914,7 @@ const latestTickMs = useMemo(() => {
                                         className="inline-flex items-center gap-1 font-bold text-neutral-900 hover:underline"
                                       >
                                         <span>
-                                          {isMoreOpen &bull; "Less"
+                                          {isMoreOpen ? "Less"
                                             : `More (+${extraLines.length})`}
                                         </span>
                                         <IconChevron open={isMoreOpen} />
@@ -1966,9 +1966,9 @@ const latestTickMs = useMemo(() => {
                   </div>
                   <span
                     className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
-                      activeLine.grade_status === "WON" &bull; "bg-emerald-50 text-emerald-800 border border-emerald-300"
-                        : activeLine.grade_status === "LOST" &bull; "bg-rose-50 text-rose-800 border border-rose-300"
-                        : activeLine.grade_status === "PUSH" &bull; "bg-amber-50 text-amber-800 border border-amber-300"
+                      activeLine.grade_status === "WON" ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
+                        : activeLine.grade_status === "LOST" ? "bg-rose-50 text-rose-800 border border-rose-300"
+                        : activeLine.grade_status === "PUSH" ? "bg-amber-50 text-amber-800 border border-amber-300"
                         : "bg-[#f1f5f9] text-neutral-800 border border-[#cbd5e1]"
                     }`}
                   >
@@ -1977,9 +1977,9 @@ const latestTickMs = useMemo(() => {
                 </div>
                 <div
                   className={`text-xs font-mono font-bold mt-1.5 tabular-nums ${
-                    activeLine.grade_status === "WON" &bull; "text-emerald-700"
-                      : activeLine.grade_status === "LOST" &bull; "text-rose-700"
-                      : activeLine.float_move_pct < 0 &bull; "text-emerald-700"
+                    activeLine.grade_status === "WON" ? "text-emerald-700"
+                      : activeLine.grade_status === "LOST" ? "text-rose-700"
+                      : activeLine.float_move_pct < 0 ? "text-emerald-700"
                       : "text-neutral-950"
                   }`}
                 >
@@ -1996,7 +1996,7 @@ const latestTickMs = useMemo(() => {
                 {activeLiveMatch && !activeLine.final_score_label && (
                   <div className="text-[11px] font-mono font-bold text-rose-700 mt-1 tabular-nums">
                     Live Score: {activeLiveMatch.homeScore} - {activeLiveMatch.awayScore}
-                    {activeLiveMatch.statusDetail &bull; ` (${activeLiveMatch.statusDetail})` : ""}
+                    {activeLiveMatch.statusDetail ? ` (${activeLiveMatch.statusDetail})` : ""}
                   </div>
                 )}
                 {activeLine.winning_odds && (
@@ -2024,11 +2024,11 @@ const latestTickMs = useMemo(() => {
                   <div className="text-[11px] font-sans text-neutral-600">Fair Odds / Edge</div>
                   <div
                     className={`font-bold mt-0.5 ${
-                      activeLine.edge_pct >= 0 &bull; "text-emerald-700" : "text-amber-700"
+                      activeLine.edge_pct >= 0 ? "text-emerald-700" : "text-amber-700"
                     }`}
                   >
                     {activeLine.fair_odds.toFixed(2)} /{" "}
-                    {activeLine.edge_pct > 0 &bull; "+" : ""}
+                    {activeLine.edge_pct > 0 ? "+" : ""}
                     {activeLine.edge_pct.toFixed(1)}%
                   </div>
                 </div>
@@ -2036,7 +2036,7 @@ const latestTickMs = useMemo(() => {
                   <div className="text-[11px] font-sans text-neutral-600">No-Vig / CLV</div>
                   <div className="font-bold text-neutral-900 mt-0.5">
                     {activeLine.no_vig_pct.toFixed(1)}% /{" "}
-                    {activeLine.clv_pct > 0 &bull; "+" : ""}
+                    {activeLine.clv_pct > 0 ? "+" : ""}
                     {activeLine.clv_pct.toFixed(1)}%
                   </div>
                 </div>
@@ -2044,7 +2044,7 @@ const latestTickMs = useMemo(() => {
                   <div className="text-[11px] font-sans text-neutral-600">Margin / Hist.</div>
                   <div className="font-bold text-neutral-900 mt-0.5">
                     {activeLine.margin_pct.toFixed(1)}% /{" "}
-                    {activeLine.empirical_win_pct !== null &bull; `${activeLine.empirical_win_pct.toFixed(1)}%`
+                    {activeLine.empirical_win_pct !== null ? `${activeLine.empirical_win_pct.toFixed(1)}%`
                       : "N/A"}
                   </div>
                 </div>
@@ -2093,13 +2093,13 @@ function renderLineButton(
     isWon && line.winning_odds ? line.winning_odds : line.curr_odds;
 
   const cardTone = isWon ? "bg-emerald-50 border-emerald-400 hover:border-emerald-500"
-    : isLost &bull; "bg-rose-50 border-rose-300 hover:border-rose-400"
-    : isShortening &bull; "bg-emerald-50/50 border-emerald-300 hover:border-emerald-400"
+    : isLost ? "bg-rose-50 border-rose-300 hover:border-rose-400"
+    : isShortening ? "bg-emerald-50/50 border-emerald-300 hover:border-emerald-400"
     : "bg-[#f8fafc] border-[#cbd5e1] hover:border-neutral-500";
 
   const oddsTone = isWon ? "text-emerald-700"
-    : isLost &bull; "text-rose-700"
-    : isShortening &bull; "text-emerald-700"
+    : isLost ? "text-rose-700"
+    : isShortening ? "text-emerald-700"
     : "text-neutral-950";
 
   return (
@@ -2109,7 +2109,7 @@ function renderLineButton(
       type="button"
       onClick={() => onSelect(line.key)}
       className={`flex items-center justify-between rounded-xl px-3 py-2 text-left border transition ${cardTone} ${
-        isSelected &bull; "ring-2 ring-neutral-800" : ""
+        isSelected ? "ring-2 ring-neutral-800" : ""
       }`}
     >
       <div className="min-w-0 pr-2">
@@ -2120,8 +2120,8 @@ function renderLineButton(
           {line.grade_status !== "PENDING" && (
             <span
               className={`text-[9px] font-mono px-1.5 py-0.5 rounded font-bold ${
-                isWon &bull; "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                  : isLost &bull; "bg-rose-100 text-rose-800 border border-rose-300"
+                isWon ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                  : isLost ? "bg-rose-100 text-rose-800 border border-rose-300"
                   : "bg-amber-100 text-amber-800 border border-amber-300"
               }`}
             >
@@ -2142,16 +2142,16 @@ function renderLineButton(
         </div>
         <div
           className={`text-[10px] font-bold inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md mt-0.5 ${
-            isWon &bull; "bg-emerald-100 text-emerald-800"
-              : isLost &bull; "bg-rose-100 text-rose-800"
-              : isShortening &bull; "bg-emerald-100 text-emerald-800"
-              : isDrifting &bull; "bg-amber-100 text-amber-800"
+            isWon ? "bg-emerald-100 text-emerald-800"
+              : isLost ? "bg-rose-100 text-rose-800"
+              : isShortening ? "bg-emerald-100 text-emerald-800"
+              : isDrifting ? "bg-amber-100 text-amber-800"
               : "bg-[#e2e8f0] text-neutral-800"
           }`}
         >
           {isShortening && <IconArrowDown />}
           {isDrifting && <IconArrowUp />}
-          {line.float_move_pct > 0 &bull; "+" : ""}
+          {line.float_move_pct > 0 ? "+" : ""}
           {line.float_move_pct.toFixed(2)}%
         </div>
       </div>
@@ -2161,6 +2161,6 @@ function renderLineButton(
 }
 
 function shownOddsForSlip(line: LineFeature): number {
-  return line.grade_status === "WON" && line.winning_odds &bull; line.winning_odds
+  return line.grade_status === "WON" && line.winning_odds ? line.winning_odds
     : line.curr_odds;
 }
