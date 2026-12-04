@@ -3,13 +3,26 @@ load_dotenv(override=True)
 
 import os
 import re
+import json
 import requests
 from datetime import datetime, timezone, timedelta
+from pydantic import BaseModel
 from supabase import create_client
 
 SUPABASE_URL = os.environ["SUPABASE_URL"].strip()
 SUPABASE_SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+
 supabase = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+
+ai_client = None
+if GEMINI_API_KEY:
+    try:
+        from google import genai
+        from google.genai import types
+        ai_client = genai.Client(api_key=GEMINI_API_KEY)
+    except Exception:
+        ai_client = None
 
 ESPN_SCOREBOARD_FEEDS = [
     "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard",
@@ -41,6 +54,13 @@ SOFASCORE_HEADERS = {
 STRIP_WORDS = {"fc", "cf", "sc", "ac", "afc", "united", "city", "club", "de", "real"}
 
 
+class VerifiedMatchScore(BaseModel):
+    found: bool
+    is_final: bool
+    home_goals: int
+    away_goals: int
+
+
 def clean_team_tokens(name: str) -> set[str]:
     words = re.findall(r"[a-z0-9]+", name.lower())
     return {w for w in words if w not in STRIP_WORDS and len(w) > 2}
@@ -68,7 +88,7 @@ def fetch_espn_scores() -> list[dict]:
                 seen_ids.add(eid)
 
                 status_obj = ev.get("status", {}).get("type", {})
-                state = status_obj.get("state")  # "pre", "in", "post"
+                state = status_obj.get("state")
                 completed = bool(status_obj.get("completed", False))
                 clock = ev.get("status", {}).get("displayClock", "")
 
@@ -154,7 +174,6 @@ def fetch_sofascore_scores() -> list[dict]:
             blocked = True
             break
 
-    # Fallback via Playwright if Cloudflare/Sofascore blocks direct requests
     if blocked and not matches:
         try:
             from playwright.sync_api import sync_playwright
@@ -180,11 +199,58 @@ def fetch_sofascore_scores() -> list[dict]:
     return matches
 
 
+def fetch_google_final_score(home: str, away: str, sport: str, commence_iso: str) -> dict | None:
+    """Tier-3 fallback: uses Google Search Grounding to verify full-time 90-min scores."""
+    if ai_client is None:
+        return None
+
+    try:
+        kickoff = datetime.fromisoformat(commence_iso.replace("Z", "+00:00"))
+        # Only query Google once full-time window (~125 mins post-kickoff) has elapsed
+        if datetime.now(timezone.utc) < kickoff + timedelta(minutes=125):
+            return None
+        date_str = kickoff.strftime("%Y-%m-%d")
+    except Exception:
+        date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    prompt = (
+        f"Find the exact official full-time (90-minute regular time) football match result for "
+        f"{home} vs {away} in {sport} played on {date_str}. "
+        f"Return found=true and is_final=true ONLY if the match has officially finished and you verified the exact final score."
+    )
+
+    try:
+        from google.genai import types
+        resp = ai_client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                tools=[{"google_search": {}}],
+                response_mime_type="application/json",
+                response_schema=VerifiedMatchScore,
+            ),
+        )
+        data = json.loads(resp.text)
+        if data.get("found") and data.get("is_final"):
+            return {
+                "source": "GoogleSearch",
+                "home": home,
+                "away": away,
+                "home_goals": int(data["home_goals"]),
+                "away_goals": int(data["away_goals"]),
+                "completed": True,
+                "clock": "FT",
+            }
+    except Exception:
+        return None
+
+    return None
+
+
 def fetch_all_live_and_finished_scores() -> list[dict]:
     espn = fetch_espn_scores()
     sofa = fetch_sofascore_scores()
-    print(f"Source counts -> ESPN: {len(espn)} | Sofascore: {len(sofa)}")
-    # Prefer Sofascore first for global coverage, followed by ESPN
+    print(f"Source counts -> Sofascore: {len(sofa)} | ESPN: {len(espn)}")
     return sofa + espn
 
 
@@ -207,13 +273,15 @@ def grade_and_store_winning_odds():
     live_and_final = fetch_all_live_and_finished_scores()
     live_count = sum(1 for m in live_and_final if not m["completed"])
     final_count = sum(1 for m in live_and_final if m["completed"])
-    print(f"Combined feeds: {live_count} live and {final_count} completed matches.")
+    print(f"Primary feeds: {live_count} live and {final_count} completed matches.")
 
     grouped = {}
     for row in ticks:
         key = (row["match_id"], row["outcome_name"], float(row["point"]))
         grouped.setdefault(key, []).append(row)
 
+    google_cache = {}
+    google_disabled = False
     results_to_upsert = {}
     graded_rows = []
 
@@ -221,14 +289,31 @@ def grade_and_store_winning_odds():
         first = list_rows[0]
         last = list_rows[-1]
 
-        # Prefer completed match record over live record if both appear across feeds
         candidates = [
             m for m in live_and_final
             if teams_match(first["home_team"], first["away_team"], m["home"], m["away"])
         ]
-        if not candidates:
-            continue
-        matched = next((c for c in candidates if c["completed"]), candidates[0])
+
+        if candidates:
+            matched = next((c for c in candidates if c["completed"]), candidates[0])
+        else:
+            # Tier-3 fallback: check Google Search once per unmatched match_id
+            if match_id not in google_cache and not google_disabled:
+                g_res = fetch_google_final_score(
+                    first["home_team"],
+                    first["away_team"],
+                    first.get("sport", "Football"),
+                    first["commence_time"],
+                )
+                google_cache[match_id] = g_res
+                if g_res:
+                    print(
+                        f"  [Google Search FT] {first['home_team']} "
+                        f"{g_res['home_goals']}-{g_res['away_goals']} {first['away_team']}"
+                    )
+            matched = google_cache.get(match_id)
+            if not matched:
+                continue
 
         total_goals = matched["home_goals"] + matched["away_goals"]
 
