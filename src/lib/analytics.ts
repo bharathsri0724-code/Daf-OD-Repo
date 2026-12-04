@@ -64,148 +64,178 @@ export interface LineFeature {
   final_score_label: string | null;
 }
 
+function parseTimestampMs(value: string | null | undefined): number {
+  if (!value) return Number.NaN;
+  const trimmed = value.trim();
+  const normalized = /[zZ]|[+-]\d{2}:?\d{2}$/.test(trimmed)
+    ? trimmed
+    : `${trimmed}Z`;
+  const ms = new Date(normalized).getTime();
+  return Number.isNaN(ms) ? new Date(trimmed).getTime() : ms;
+}
+
 export function buildLineFeatures(
   ticks: RawTick[],
   results: RawResult[],
   gradedOutcomes: RawGradedOutcome[] = [],
   nowMs: number = 0
 ): LineFeature[] {
-  const sorted = [...ticks].sort(
-    (a, b) => new Date(a.fetched_at).getTime() - new Date(b.fetched_at).getTime()
-  );
+  const effectiveNow = nowMs > 0 ? nowMs : Date.now();
+
+  const sorted = [...ticks]
+    .filter((row) => row.bookmaker === "Dafabet" && Number(row.odds) > 1.0)
+    .sort((a, b) => {
+      const diff = parseTimestampMs(a.fetched_at) - parseTimestampMs(b.fetched_at);
+      if (diff !== 0) return diff;
+      return `${a.match_id}_${a.outcome_name}_${a.point}`.localeCompare(
+        `${b.match_id}_${b.outcome_name}_${b.point}`
+      );
+    });
 
   const grouped = new Map<string, RawTick[]>();
   const latestPairOdds = new Map<string, { over?: number; under?: number }>();
 
   for (const row of sorted) {
-    if (row.bookmaker !== "Dafabet") continue;
-    const key = `${row.match_id}__${Number(row.point).toFixed(2)}__${row.outcome_name}`;
+    const pointNum = Number(row.point);
+    const pointKey = Number.isFinite(pointNum) ? pointNum.toFixed(2) : "0.00";
+    const key = `${row.match_id}__${pointKey}__${row.outcome_name}`;
     const list = grouped.get(key) ?? [];
     list.push(row);
     grouped.set(key, list);
 
-    const pairKey = `${row.match_id}__${Number(row.point).toFixed(2)}`;
+    const oddsVal = Number(row.odds);
+    const pairKey = `${row.match_id}__${pointKey}`;
     const pair = latestPairOdds.get(pairKey) ?? {};
-    if (row.outcome_name === "Over") pair.over = Number(row.odds);
-    if (row.outcome_name === "Under") pair.under = Number(row.odds);
+    if (row.outcome_name === "Over") pair.over = oddsVal;
+    if (row.outcome_name === "Under") pair.under = oddsVal;
     latestPairOdds.set(pairKey, pair);
   }
 
-  const gradedMap = new Map<string, RawResult>();
+  const resultByMatchId = new Map<string, RawResult>();
   for (const r of results) {
-    gradedMap.set(r.match_id, r);
+    resultByMatchId.set(r.match_id, r);
   }
 
   const outcomeByLineKey = new Map<string, RawGradedOutcome>();
   for (const g of gradedOutcomes) {
+    const gPoint = Number.isFinite(Number(g.point))
+      ? Number(g.point).toFixed(2)
+      : "0.00";
     outcomeByLineKey.set(
-      `${g.match_id}__${Number(g.point).toFixed(2)}__${g.outcome_name}`,
+      `${g.match_id}__${gPoint}__${g.outcome_name}`,
       g
     );
   }
 
   const settledNonPush = gradedOutcomes.filter((g) => g.grade_status !== "PUSH");
   const totalSettledWinners = settledNonPush.filter((g) => g.is_winner).length;
-  const overallEmpiricalWinRate =
-    settledNonPush.length > 0
-      ? Number(((totalSettledWinners / settledNonPush.length) * 100).toFixed(1))
-      : null;
+  const hasReliableSample = settledNonPush.length >= 15;
+  const overallEmpiricalWinRate = hasReliableSample
+    ? Number(((totalSettledWinners / settledNonPush.length) * 100).toFixed(1))
+    : null;
 
   const features: LineFeature[] = [];
+
   for (const [key, list] of grouped.entries()) {
-    const first = list[0];
+    if (list.length === 0) continue;
+
     const last = list[list.length - 1];
-    const oddsValues = list.map((x) => Number(x.odds));
-    const openOdds = Number(first.odds);
+    const kickoffMs = parseTimestampMs(last.commence_time);
+    const preKickoffTicks = Number.isFinite(kickoffMs)
+      ? list.filter((t) => {
+          const fMs = parseTimestampMs(t.fetched_at);
+          return Number.isFinite(fMs) && fMs <= kickoffMs;
+        })
+      : list;
+
+    const openTick = preKickoffTicks[0] ?? list[0];
+    const openOdds = Number(openTick.odds);
     const currOdds = Number(last.odds);
+
+    const oddsValues = list.map((x) => Number(x.odds));
     const minOdds = Math.min(...oddsValues);
     const maxOdds = Math.max(...oddsValues);
-    const floatMove = Number((currOdds - openOdds).toFixed(3));
+
+    const floatMove = currOdds - openOdds;
     const floatMovePct =
-      openOdds > 0 ? Number((((currOdds - openOdds) / openOdds) * 100).toFixed(2)) : 0;
-    const clvPct =
-      currOdds > 0 ? Number((((openOdds - currOdds) / currOdds) * 100).toFixed(2)) : 0;
-    const rawImpliedPct = currOdds > 0 ? Number((100 / currOdds).toFixed(1)) : 0;
+      openOdds > 1.0 ? ((currOdds - openOdds) / openOdds) * 100 : 0;
 
-    const commenceMs = new Date(first.commence_time).getTime();
-    const hasClientClock = nowMs > 0 && !Number.isNaN(commenceMs);
-    const minutesToKickoff = hasClientClock
-      ? Math.round((commenceMs - nowMs) / 60000)
-      : 9999;
-    const isLiveWindow =
-      hasClientClock && minutesToKickoff <= 0 && minutesToKickoff >= -150;
+    const pointNum = Number(last.point);
+    const pointKey = Number.isFinite(pointNum) ? pointNum.toFixed(2) : "0.00";
+    const pair = latestPairOdds.get(`${last.match_id}__${pointKey}`) ?? {};
 
-    const pairKey = `${first.match_id}__${Number(first.point).toFixed(2)}`;
-    const pair = latestPairOdds.get(pairKey);
-    let noVigPct = rawImpliedPct;
+    const rawImpliedPct = currOdds > 1.0 ? (1 / currOdds) * 100 : 0;
+    const hasBothSides =
+      typeof pair.over === "number" &&
+      pair.over > 1.0 &&
+      typeof pair.under === "number" &&
+      pair.under > 1.0;
+
     let marginPct = 0;
+    let noVigPct = rawImpliedPct;
 
-    if (pair?.over && pair?.under && pair.over > 1 && pair.under > 1) {
-      const impOver = 1 / pair.over;
-      const impUnder = 1 / pair.under;
-      const sumImp = impOver + impUnder;
-      marginPct = Number(((sumImp - 1) * 100).toFixed(2));
-      const sideImp = first.outcome_name === "Over" ? impOver : impUnder;
-      noVigPct = Number(((sideImp / sumImp) * 100).toFixed(1));
+    if (hasBothSides) {
+      const invOver = 1 / (pair.over as number);
+      const invUnder = 1 / (pair.under as number);
+      const totalInv = invOver + invUnder;
+      marginPct = Math.max(0, (totalInv - 1) * 100);
+      const sideInv = 1 / currOdds;
+      noVigPct = totalInv > 0 ? (sideInv / totalInv) * 100 : rawImpliedPct;
     }
 
-    const driftShift = Math.max(-5, Math.min(6, -floatMovePct * 0.75));
-    const historyWeight =
-      overallEmpiricalWinRate !== null && settledNonPush.length >= 10 ? 0.2 : 0;
-    const baseAnchor =
-      historyWeight > 0 && overallEmpiricalWinRate !== null
-        ? noVigPct * (1 - historyWeight) + overallEmpiricalWinRate * historyWeight
-        : noVigPct;
-    const modelWinPct = Number(
-      Math.max(5, Math.min(95, baseAnchor + driftShift)).toFixed(1)
-    );
-    const fairOdds = Number((100 / modelWinPct).toFixed(2));
-    const edgePct = Number((modelWinPct - noVigPct).toFixed(1));
-    const signalLabel: "LEAN" | "STEAM" | "NEUTRAL" =
-      floatMovePct <= -2.0 ? "STEAM" : edgePct >= 2.0 ? "LEAN" : "NEUTRAL";
+    const driftAdjustment =
+      list.length >= 3 ? Math.max(-4, Math.min(4, -floatMovePct * 0.35)) : 0;
 
-    const lookupKey = `${first.match_id}__${Number(first.point).toFixed(2)}__${first.outcome_name}`;
-    const storedOutcome = outcomeByLineKey.get(lookupKey);
-    const res = gradedMap.get(first.match_id);
-
-    let gradeStatus: GradeStatus = "PENDING";
-    let winningOdds: number | null = null;
-    let finalScoreLabel: string | null = null;
-
-    if (storedOutcome) {
-      gradeStatus = storedOutcome.grade_status;
-      winningOdds = storedOutcome.is_winner ? Number(storedOutcome.winning_odds) : null;
+    let modelWinPct = Math.max(1, Math.min(99, noVigPct + driftAdjustment));
+    if (overallEmpiricalWinRate !== null) {
+      modelWinPct = Number(
+        (modelWinPct * 0.8 + overallEmpiricalWinRate * 0.2).toFixed(1)
+      );
+    } else {
+      modelWinPct = Number(modelWinPct.toFixed(1));
     }
 
-    if (res) {
-      finalScoreLabel = `${res.home_goals}-${res.away_goals} (${res.total_goals} goals)`;
-      if (!storedOutcome) {
-        const diff =
-          first.outcome_name === "Over"
-            ? Number(res.total_goals) - Number(first.point)
-            : Number(first.point) - Number(res.total_goals);
-        if (diff > 0) {
-          gradeStatus = "WON";
-          winningOdds = currOdds;
-        } else if (diff < 0) {
-          gradeStatus = "LOST";
-        } else {
-          gradeStatus = "PUSH";
-        }
-      }
+    const fairOdds =
+      modelWinPct > 0 ? Number((100 / modelWinPct).toFixed(2)) : currOdds;
+    const edgePct =
+      fairOdds > 0 ? Number((((currOdds - fairOdds) / fairOdds) * 100).toFixed(1)) : 0;
+    const clvPct =
+      openOdds > 1.0
+        ? Number((((openOdds - currOdds) / currOdds) * 100).toFixed(1))
+        : 0;
+
+    let signalLabel: "LEAN" | "STEAM" | "NEUTRAL" = "NEUTRAL";
+    if (list.length >= 3 && floatMovePct <= -2.0) {
+      signalLabel = "STEAM";
+    } else if (list.length >= 3 && edgePct >= 2.0) {
+      signalLabel = "LEAN";
     }
+
+    const minutesToKickoff = Number.isFinite(kickoffMs)
+      ? Math.round((kickoffMs - effectiveNow) / 60000)
+      : 9999;
+
+    const matchResult = resultByMatchId.get(last.match_id);
+    const graded = outcomeByLineKey.get(key);
+
+    const finalScoreLabel = matchResult
+      ? `${matchResult.home_goals}-${matchResult.away_goals} (${matchResult.total_goals} goals)`
+      : null;
+
+    const isLiveWindow =
+      !finalScoreLabel && minutesToKickoff <= 0 && minutesToKickoff >= -150;
 
     features.push({
       key,
-      match_id: first.match_id,
-      league: first.sport || "Football",
-      home_team: first.home_team,
-      away_team: first.away_team,
-      commence_time: first.commence_time,
+      match_id: last.match_id,
+      league: last.sport?.trim() || "Football",
+      home_team: last.home_team,
+      away_team: last.away_team,
+      commence_time: last.commence_time,
       is_live_window: isLiveWindow,
       minutes_to_kickoff: minutesToKickoff,
-      point: Number(first.point),
-      outcome_name: first.outcome_name,
+      point: Number.isFinite(pointNum) ? pointNum : 0,
+      outcome_name: last.outcome_name,
       open_odds: openOdds,
       curr_odds: currOdds,
       min_odds: minOdds,
@@ -215,20 +245,20 @@ export function buildLineFeatures(
       clv_pct: clvPct,
       snapshots: list.length,
       odds_history: oddsValues.slice(-12),
-      raw_implied_pct: rawImpliedPct,
-      no_vig_pct: noVigPct,
-      margin_pct: marginPct,
+      raw_implied_pct: Number(rawImpliedPct.toFixed(1)),
+      no_vig_pct: Number(noVigPct.toFixed(1)),
+      margin_pct: Number(marginPct.toFixed(1)),
       model_win_pct: modelWinPct,
       fair_odds: fairOdds,
       edge_pct: edgePct,
       signal_label: signalLabel,
       empirical_win_pct: overallEmpiricalWinRate,
       last_fetched_at: last.fetched_at,
-      grade_status: gradeStatus,
-      winning_odds: winningOdds,
+      grade_status: graded?.grade_status ?? "PENDING",
+      winning_odds: graded?.winning_odds ?? null,
       final_score_label: finalScoreLabel,
     });
   }
 
-  return features.sort((a, b) => a.float_move_pct - b.float_move_pct);
+  return features;
 }
