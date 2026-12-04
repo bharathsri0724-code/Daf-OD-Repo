@@ -1893,40 +1893,30 @@ const latestTickMs = useMemo(() => {
             </div>
           </div>
 
-                    {/* 12H / 24H Pre-Match Pattern Predictions & Accumulator */}
+                    {/* Simultaneous 12H & 24H Pre-Match Pattern Selections & Accumulators */}
           <div className="rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-4 space-y-3 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
-                  Pre-Match Odds Pattern Signals ({patternAlerts.length})
+                  12H & 24H Pattern Predictions ({patternAlerts.length})
                 </span>
                 <span className="text-[11px] font-mono bg-emerald-100 text-emerald-900 border border-emerald-300 px-2 py-0.5 rounded-full">
-                  Repeated Winning O/U Signatures
+                  All Odds Stored ? Result-Matched Win Ratios
                 </span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setPatternHours(12)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
-                    patternHours === 12
-                      ? "bg-neutral-900 text-white border-neutral-900"
-                      : "bg-white text-neutral-700 border-[#cbd5e1]"
-                  }`}
-                >
-                  Next 12H
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPatternHours(24)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
-                    patternHours === 24
-                      ? "bg-neutral-900 text-white border-neutral-900"
-                      : "bg-white text-neutral-700 border-[#cbd5e1]"
-                  }`}
-                >
-                  Next 24H
-                </button>
+              <div className="flex items-center gap-2">
+                <label htmlFor="pattern-stake-inr" className="text-[11px] font-semibold text-neutral-700">
+                  Stake (?)
+                </label>
+                <input
+                  id="pattern-stake-inr"
+                  type="number"
+                  min={10}
+                  step={50}
+                  value={patternStakeInr}
+                  onChange={(e) => setPatternStakeInr(Math.max(10, Number(e.target.value) || 500))}
+                  className="w-24 rounded-lg bg-white border border-[#cbd5e1] px-2 py-1 text-right font-mono text-xs text-neutral-900"
+                />
                 {typeof window !== "undefined" &&
                   "Notification" in window &&
                   Notification.permission !== "granted" && (
@@ -1941,103 +1931,76 @@ const latestTickMs = useMemo(() => {
               </div>
             </div>
 
-            {patternAlerts.length === 0 ? (
-              <div className="text-xs text-neutral-600">
-                All match odds are stored in prematch_totals; predictions appear here once matches enter the next {patternHours}h window and match a winning odds signature (min 3 settled, 58%+ win ratio).
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-                <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {patternAlerts.slice(0, 6).map((sig) => (
-                    <div
-                      key={sig.alertId}
-                      className="rounded-xl bg-white border border-[#cbd5e1] p-3 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-mono font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                          {sig.winRatioPct}% Win ({sig.wins}W-{sig.losses}L)
-                        </span>
-                        <span className="text-[11px] font-mono text-neutral-600">
-                          {sig.windowTag} ? {sig.hoursToKickoff}h
-                        </span>
-                      </div>
-                      <div className="text-xs font-bold text-neutral-900 truncate">
-                        {sig.home_team} vs {sig.away_team}
-                      </div>
-                      <div className="flex items-center justify-between text-xs font-mono">
-                        <span className="font-semibold text-neutral-800">
-                          {sig.outcome_name} {sig.point} @ {sig.odds.toFixed(2)}
-                        </span>
-                        <span className="text-emerald-700 font-bold">
-                          Edge {sig.edgePct >= 0 ? `+${sig.edgePct}%` : `${sig.edgePct}%`}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+            {(() => {
+              const picks12h = patternAlerts.filter((a) => a.hoursToKickoff <= 12);
+              const picks24h = patternAlerts.filter((a) => a.hoursToKickoff <= 24);
+              const acca12h = buildPatternAccumulatorLegs(picks12h, 3);
+              const acca24h = buildPatternAccumulatorLegs(picks24h, 3);
 
-                <div className="rounded-xl bg-white border border-emerald-300 p-3 flex flex-col justify-between space-y-2.5">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold uppercase tracking-wider text-neutral-900">
-                        Pattern Accumulator ({patternAcca.legs.length} Legs)
-                      </span>
-                      <span className="text-xs font-mono font-bold text-emerald-800">
-                        {patternAcca.combinedOdds > 0 ? `${patternAcca.combinedOdds.toFixed(2)}x` : "?"}
-                      </span>
-                    </div>
-                    {patternAcca.legs.length === 0 ? (
-                      <div className="text-xs text-neutral-500">
-                        Needs matching {patternHours}h pre-match legs.
+              const renderWindowCard = (
+                label: string,
+                items: typeof patternAlerts,
+                acca: typeof acca12h
+              ) => (
+                <div className="rounded-xl bg-white border border-[#cbd5e1] p-3 space-y-2.5">
+                  <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
+                    <div>
+                      <div className="text-xs font-extrabold text-neutral-900">{label}</div>
+                      <div className="text-[11px] font-mono text-neutral-600">
+                        {items.length} matching signal{items.length === 1 ? "" : "s"}
                       </div>
-                    ) : (
-                      <div className="space-y-1">
-                        {patternAcca.legs.map((leg) => (
-                          <div
-                            key={leg.alertId}
-                            className="flex items-center justify-between text-[11px] border-b border-neutral-100 pb-1"
-                          >
-                            <span className="truncate pr-2 text-neutral-800">
-                              {leg.outcome_name} {leg.point} ? {leg.home_team}
-                            </span>
-                            <span className="font-mono font-bold text-neutral-950 shrink-0">
-                              @{leg.odds.toFixed(2)} ({leg.winRatioPct}%)
-                            </span>
+                    </div>
+                    <div className="text-right font-mono">
+                      <div className="text-xs font-bold text-emerald-800">
+                        Acca: {acca.combinedOdds > 0 ? `${acca.combinedOdds.toFixed(2)}x` : "?"}
+                      </div>
+                      <div className="text-[11px] text-neutral-700">
+                        Est. ?{Math.round(patternStakeInr * acca.combinedOdds).toLocaleString("en-IN")} ({acca.jointWinRatioPct}%)
+                      </div>
+                    </div>
+                  </div>
+
+                  {items.length === 0 ? (
+                    <div className="text-xs text-neutral-500">
+                      No matching winning-odds signature inside {label} yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {items.slice(0, 4).map((sig) => (
+                        <div
+                          key={`${label}-${sig.alertId}`}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-[#f8fafc] border border-neutral-200 px-2.5 py-1.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-neutral-900 truncate">
+                              {sig.home_team} vs {sig.away_team}
+                            </div>
+                            <div className="font-mono text-[11px] text-neutral-700">
+                              {sig.outcome_name} {sig.point} @ {sig.odds.toFixed(2)} ? {sig.hoursToKickoff}h
+                            </div>
                           </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pt-2 border-t border-neutral-200 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between">
-                      <label htmlFor="pattern-stake-inr" className="text-neutral-600">
-                        Stake (? INR)
-                      </label>
-                      <input
-                        id="pattern-stake-inr"
-                        type="number"
-                        min={10}
-                        step={50}
-                        value={patternStakeInr}
-                        onChange={(e) => setPatternStakeInr(Math.max(10, Number(e.target.value) || 500))}
-                        className="w-24 rounded-lg border border-[#cbd5e1] px-2 py-1 text-right font-mono text-xs text-neutral-900"
-                      />
+                          <div className="text-right shrink-0 font-mono">
+                            <div className="text-[11px] font-extrabold text-emerald-800">
+                              {sig.winRatioPct}% Win
+                            </div>
+                            <div className="text-[10px] text-neutral-600">
+                              {sig.wins}W-{sig.losses}L ({sig.edgePct >= 0 ? `+${sig.edgePct}%` : `${sig.edgePct}%`})
+                            </div>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                    <div className="flex items-center justify-between font-mono">
-                      <span className="text-neutral-600">Joint Win Ratio</span>
-                      <span className="font-bold text-neutral-900">{patternAcca.jointWinRatioPct}%</span>
-                    </div>
-                    <div className="flex items-center justify-between font-mono">
-                      <span className="text-neutral-600">Est. Return</span>
-                      <span className="font-extrabold text-emerald-800">
-                        ?{Math.round(patternStakeInr * patternAcca.combinedOdds).toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                  </div>
+                  )}
                 </div>
-              </div>
-            )}
+              );
+
+              return (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  {renderWindowCard("12 Hours Selection", picks12h, acca12h)}
+                  {renderWindowCard("24 Hours Selection", picks24h, acca24h)}
+                </div>
+              );
+            })()}
           </div>
 
           {leagueGroups.length === 0 ? (

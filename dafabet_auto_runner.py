@@ -1,4 +1,40 @@
-﻿from dotenv import load_dotenv
+
+def insert_prematch_totals_safe(supabase_client, rows):
+    if not rows:
+        return
+    deduped = {}
+    for r in rows:
+        key = (
+            r.get("match_id"),
+            r.get("bookmaker"),
+            r.get("outcome_name"),
+            r.get("point"),
+            r.get("odds"),
+        )
+        deduped[key] = r
+    unique_rows = list(deduped.values())
+    try:
+        supabase_client.table("prematch_totals").upsert(
+            unique_rows,
+            on_conflict="match_id,bookmaker,outcome_name,point,odds",
+            ignore_duplicates=True,
+        ).execute()
+    except Exception:
+        for r in unique_rows:
+            try:
+                supabase_client.table("prematch_totals").upsert(
+                    r,
+                    on_conflict="match_id,bookmaker,outcome_name,point,odds",
+                    ignore_duplicates=True,
+                ).execute()
+            except Exception as inner_exc:
+                if "23505" not in str(inner_exc):
+                    raise
+
+
+
+
+from dotenv import load_dotenv
 load_dotenv(override=True)
 
 import os
@@ -240,8 +276,7 @@ def collect_dafabet_odds():
     )
 
     if rows:
-        supabase.table("prematch_totals").insert(rows).execute()
-        print(f"Inserted {len(rows)} rows into Supabase prematch_totals.")
+        insert_prematch_totals_safe(supabase, rows)
 
 
 if __name__ == "__main__":
