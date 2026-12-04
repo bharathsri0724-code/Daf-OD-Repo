@@ -25,6 +25,12 @@ function formatInr(amount: number): string {
   })}`;
 }
 
+function toLocalDateKey(isoString: string): string {
+  const dt = new Date(isoString);
+  if (Number.isNaN(dt.getTime())) return "";
+  return dt.toLocaleDateString("en-CA"); // YYYY-MM-DD in local timezone
+}
+
 function OddsSparkline({ values }: { values: number[] }) {
   if (!values || values.length < 2) {
     return (
@@ -159,6 +165,7 @@ export default function SportsbookTerminalPage() {
   const [autoSync, setAutoSync] = useState(true);
   const [activeTab, setActiveTab] = useState<"MARKETS" | "SETTLED">("MARKETS");
 
+  const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedLeague, setSelectedLeague] = useState("ALL");
   const [selectedSide, setSelectedSide] = useState<"ALL" | "Over" | "Under">("ALL");
   const [selectedPoint, setSelectedPoint] = useState<string>("ALL");
@@ -343,6 +350,17 @@ export default function SportsbookTerminalPage() {
     [ticks, results, gradedOutcomes]
   );
 
+  const availableDates = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const f of allFeatures) {
+      const key = toLocalDateKey(f.commence_time);
+      if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .slice(0, 7);
+  }, [allFeatures]);
+
   const leagues = useMemo(() => {
     const set = new Set(allFeatures.map((f) => f.league));
     return ["ALL", ...Array.from(set).sort()];
@@ -355,6 +373,9 @@ export default function SportsbookTerminalPage() {
 
   const filteredLines = useMemo(() => {
     return allFeatures.filter((line) => {
+      if (selectedDate && toLocalDateKey(line.commence_time) !== selectedDate) {
+        return false;
+      }
       if (activeTab === "SETTLED" && line.grade_status === "PENDING") return false;
       if (selectedLeague !== "ALL" && line.league !== selectedLeague) return false;
       if (selectedSide !== "ALL" && line.outcome_name !== selectedSide) return false;
@@ -366,6 +387,7 @@ export default function SportsbookTerminalPage() {
     });
   }, [
     allFeatures,
+    selectedDate,
     activeTab,
     selectedLeague,
     selectedSide,
@@ -384,6 +406,7 @@ export default function SportsbookTerminalPage() {
         home_team: string;
         away_team: string;
         commence_time: string;
+        final_score_label: string | null;
         lines: LineFeature[];
       }
     >();
@@ -392,6 +415,9 @@ export default function SportsbookTerminalPage() {
       const existing = map.get(line.match_id);
       if (existing) {
         existing.lines.push(line);
+        if (!existing.final_score_label && line.final_score_label) {
+          existing.final_score_label = line.final_score_label;
+        }
       } else {
         map.set(line.match_id, {
           match_id: line.match_id,
@@ -399,6 +425,7 @@ export default function SportsbookTerminalPage() {
           home_team: line.home_team,
           away_team: line.away_team,
           commence_time: line.commence_time,
+          final_score_label: line.final_score_label,
           lines: [line],
         });
       }
@@ -520,10 +547,14 @@ export default function SportsbookTerminalPage() {
     );
   }
 
-  const steamCount = allFeatures.filter((f) => f.float_move_pct <= -2.0).length;
-  const estPayout = activeLine ? formatInr(stakeAmount * activeLine.curr_odds) : formatInr(0);
+  const steamCount = filteredLines.filter((f) => f.float_move_pct <= -2.0).length;
+  const displayedOdds =
+    activeLine?.grade_status === "WON" && activeLine.winning_odds
+      ? activeLine.winning_odds
+      : activeLine?.curr_odds ?? 0;
+  const estPayout = activeLine ? formatInr(stakeAmount * displayedOdds) : formatInr(0);
   const estProfit = activeLine
-    ? formatInr(stakeAmount * (activeLine.curr_odds - 1))
+    ? formatInr(stakeAmount * (displayedOdds - 1))
     : formatInr(0);
 
   return (
@@ -540,7 +571,7 @@ export default function SportsbookTerminalPage() {
               OVRLINE QUANT TERMINAL
             </div>
             <div className="text-[11px] text-indigo-200/75">
-              Dafabet Pre-Match Odds & Drift Engine •{" "}
+              Dafabet Day-Wise Matches, Results & Odds •{" "}
               <span className="text-emerald-300 font-medium">
                 {gradedOutcomes.length} Settled Outcomes
               </span>
@@ -558,7 +589,7 @@ export default function SportsbookTerminalPage() {
                   : "text-indigo-200/70 hover:text-white"
               }`}
             >
-              Pre-Match Board
+              Day Board
             </button>
             <button
               onClick={() => setActiveTab("SETTLED")}
@@ -573,8 +604,8 @@ export default function SportsbookTerminalPage() {
           </div>
 
           <div className="px-3 py-1 rounded-full bg-indigo-950/90 border border-indigo-400/25">
-            <span className="text-indigo-200/75">Tracked Lines: </span>
-            <span className="font-bold text-cyan-300">{allFeatures.length}</span>
+            <span className="text-indigo-200/75">Showing Lines: </span>
+            <span className="font-bold text-cyan-300">{filteredLines.length}</span>
           </div>
           <div className="px-3 py-1 rounded-full bg-emerald-950/60 border border-emerald-400/35">
             <span className="text-emerald-200/80">Steam (≤-2%): </span>
@@ -609,9 +640,52 @@ export default function SportsbookTerminalPage() {
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1600px] w-full mx-auto">
         <aside className="lg:col-span-3 rounded-2xl bg-gradient-to-b from-[#151f3d] to-[#0f172e] border border-indigo-400/20 p-4 space-y-5 h-fit shadow-xl shadow-indigo-950/50">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-fuchsia-200">
-            <IconFilter />
-            Market Filters
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-fuchsia-200">
+              <IconFilter />
+              Calendar & Filters
+            </div>
+            {selectedDate && (
+              <button
+                onClick={() => setSelectedDate("")}
+                className="text-[11px] font-semibold text-cyan-300 hover:underline"
+              >
+                All Dates
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-medium text-cyan-200">
+              Match Date Calendar
+            </label>
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="w-full rounded-xl bg-[#090f21] border border-cyan-400/35 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-300"
+            />
+            {availableDates.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {availableDates.map(([dKey, count]) => {
+                  const active = selectedDate === dKey;
+                  return (
+                    <button
+                      key={dKey}
+                      type="button"
+                      onClick={() => setSelectedDate(active ? "" : dKey)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition ${
+                        active
+                          ? "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 border-cyan-200"
+                          : "bg-[#090f21] text-indigo-200 border-indigo-400/25 hover:border-cyan-400/50"
+                      }`}
+                    >
+                      {dKey.slice(5)} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div>
@@ -725,9 +799,28 @@ export default function SportsbookTerminalPage() {
         </aside>
 
         <section className="lg:col-span-6 space-y-3">
+          {selectedDate && (
+            <div className="flex items-center justify-between rounded-xl bg-indigo-950/80 border border-cyan-400/30 px-4 py-2 text-xs">
+              <div>
+                <span className="text-cyan-300 font-bold">Date: {selectedDate}</span>
+                <span className="text-indigo-200/75 ml-2">
+                  • {matchCards.length} matches shown
+                </span>
+              </div>
+              <button
+                onClick={() => setSelectedDate("")}
+                className="text-cyan-200 hover:text-white font-semibold"
+              >
+                Clear Date
+              </button>
+            </div>
+          )}
+
           {matchCards.length === 0 ? (
             <div className="rounded-2xl bg-[#131c38] border border-indigo-400/20 p-8 text-center text-xs text-indigo-200/80">
-              {activeTab === "SETTLED"
+              {selectedDate
+                ? `No matches or results found for ${selectedDate} with current filters.`
+                : activeTab === "SETTLED"
                 ? "No settled Dafabet lines match the current filters yet."
                 : "No matching Dafabet Over/Under lines found for the current filters."}
             </div>
@@ -746,13 +839,20 @@ export default function SportsbookTerminalPage() {
                   key={match.match_id}
                   className="rounded-2xl bg-gradient-to-br from-[#162040] via-[#121b36] to-[#0e152b] border border-indigo-400/20 p-4 hover:border-cyan-400/45 shadow-lg shadow-indigo-950/50 transition"
                 >
-                  <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-start justify-between gap-2 mb-3">
                     <div>
-                      <span
-                        className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${badgeStyle}`}
-                      >
-                        {match.league}
-                      </span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${badgeStyle}`}
+                        >
+                          {match.league}
+                        </span>
+                        {match.final_score_label && (
+                          <span className="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40">
+                            Result: {match.final_score_label}
+                          </span>
+                        )}
+                      </div>
                       <h2 className="text-sm font-bold text-white mt-1.5">
                         {match.home_team}{" "}
                         <span className="text-fuchsia-400 font-semibold">vs</span>{" "}
@@ -767,21 +867,35 @@ export default function SportsbookTerminalPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {match.lines.map((line) => {
                       const isSelected = activeLine?.key === line.key;
+                      const isWon = line.grade_status === "WON";
+                      const isLost = line.grade_status === "LOST";
                       const isShortening = line.float_move_pct < 0;
                       const isDrifting = line.float_move_pct > 0;
+                      const shownOdds =
+                        isWon && line.winning_odds ? line.winning_odds : line.curr_odds;
+
+                      const cardTone = isWon
+                        ? "bg-gradient-to-r from-emerald-950/80 to-emerald-900/25 border-emerald-400/55 hover:border-emerald-300"
+                        : isLost
+                        ? "bg-gradient-to-r from-rose-950/80 to-rose-900/25 border-rose-400/55 hover:border-rose-300"
+                        : isShortening
+                        ? "bg-gradient-to-r from-emerald-950/55 to-[#0a1226] border-emerald-500/25 hover:border-emerald-400/60"
+                        : "bg-gradient-to-r from-indigo-950/60 to-[#0a1226] border-indigo-400/20 hover:border-cyan-400/45";
+
+                      const oddsTone = isWon
+                        ? "text-emerald-300"
+                        : isLost
+                        ? "text-rose-400"
+                        : isShortening
+                        ? "text-emerald-300"
+                        : "text-cyan-200";
 
                       return (
                         <button
                           key={line.key}
                           onClick={() => setSelectedLineKey(line.key)}
-                          className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-left border transition ${
-                            isSelected
-                              ? isShortening
-                                ? "bg-gradient-to-r from-emerald-500/25 via-teal-500/15 to-cyan-500/15 border-emerald-300 ring-1 ring-emerald-400/50 shadow-md shadow-emerald-500/15"
-                                : "bg-gradient-to-r from-indigo-500/25 via-fuchsia-500/15 to-amber-500/10 border-fuchsia-300 ring-1 ring-fuchsia-400/50 shadow-md shadow-fuchsia-500/15"
-                              : isShortening
-                              ? "bg-gradient-to-r from-emerald-950/55 to-[#0a1226] border-emerald-500/25 hover:border-emerald-400/60"
-                              : "bg-gradient-to-r from-indigo-950/60 to-[#0a1226] border-indigo-400/20 hover:border-cyan-400/45"
+                          className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-left border transition ${cardTone} ${
+                            isSelected ? "ring-1 ring-cyan-300/70" : ""
                           }`}
                         >
                           <div>
@@ -792,11 +906,11 @@ export default function SportsbookTerminalPage() {
                               {line.grade_status !== "PENDING" && (
                                 <span
                                   className={`text-[9px] px-1.5 py-0.5 rounded font-extrabold ${
-                                    line.grade_status === "WON"
-                                      ? "bg-emerald-500/25 text-emerald-300"
-                                      : line.grade_status === "LOST"
-                                      ? "bg-rose-500/25 text-rose-300"
-                                      : "bg-amber-500/25 text-amber-300"
+                                    isWon
+                                      ? "bg-emerald-500/30 text-emerald-200 border border-emerald-400/40"
+                                      : isLost
+                                      ? "bg-rose-500/30 text-rose-200 border border-rose-400/40"
+                                      : "bg-amber-500/25 text-amber-300 border border-amber-400/40"
                                   }`}
                                 >
                                   {line.grade_status}
@@ -813,16 +927,16 @@ export default function SportsbookTerminalPage() {
                           </div>
 
                           <div className="text-right">
-                            <div
-                              className={`text-sm font-extrabold ${
-                                isShortening ? "text-emerald-300" : "text-cyan-200"
-                              }`}
-                            >
-                              {line.curr_odds.toFixed(2)}
+                            <div className={`text-sm font-extrabold ${oddsTone}`}>
+                              {shownOdds.toFixed(2)}
                             </div>
                             <div
                               className={`text-[11px] font-bold inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md mt-0.5 ${
-                                isShortening
+                                isWon
+                                  ? "bg-emerald-500/25 text-emerald-200"
+                                  : isLost
+                                  ? "bg-rose-500/25 text-rose-200"
+                                  : isShortening
                                   ? "bg-emerald-500/20 text-emerald-300"
                                   : isDrifting
                                   ? "bg-amber-500/20 text-amber-300"
@@ -876,11 +990,17 @@ export default function SportsbookTerminalPage() {
                 </div>
                 <div
                   className={`text-xs font-bold mt-1.5 ${
-                    activeLine.float_move_pct < 0 ? "text-emerald-300" : "text-cyan-300"
+                    activeLine.grade_status === "WON"
+                      ? "text-emerald-300"
+                      : activeLine.grade_status === "LOST"
+                      ? "text-rose-400"
+                      : activeLine.float_move_pct < 0
+                      ? "text-emerald-300"
+                      : "text-cyan-300"
                   }`}
                 >
                   {activeLine.outcome_name} {activeLine.point.toFixed(2)} @{" "}
-                  {activeLine.curr_odds.toFixed(2)}
+                  {shownOddsForSlip(activeLine).toFixed(2)}
                 </div>
                 <div className="text-[11px] text-indigo-200/75 mt-1">
                   Range: {activeLine.min_odds.toFixed(2)} –{" "}
@@ -891,12 +1011,12 @@ export default function SportsbookTerminalPage() {
                 </div>
                 {activeLine.winning_odds && (
                   <div className="text-[11px] font-bold text-emerald-300 mt-1">
-                    Settled Winning Odds: {activeLine.winning_odds.toFixed(2)}
+                    Winning Odds: {activeLine.winning_odds.toFixed(2)}
                   </div>
                 )}
                 {activeLine.final_score_label && (
                   <div className="text-[11px] text-indigo-200 mt-0.5">
-                    Final: {activeLine.final_score_label}
+                    Result: {activeLine.final_score_label}
                   </div>
                 )}
               </div>
@@ -963,4 +1083,10 @@ export default function SportsbookTerminalPage() {
       </main>
     </div>
   );
+}
+
+function shownOddsForSlip(line: LineFeature): number {
+  return line.grade_status === "WON" && line.winning_odds
+    ? line.winning_odds
+    : line.curr_odds;
 }
