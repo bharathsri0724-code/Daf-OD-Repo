@@ -37,6 +37,8 @@ export interface LineFeature {
   home_team: string;
   away_team: string;
   commence_time: string;
+  is_live_window: boolean;
+  minutes_to_kickoff: number;
   point: number;
   outcome_name: string;
   open_odds: number;
@@ -51,6 +53,10 @@ export interface LineFeature {
   raw_implied_pct: number;
   no_vig_pct: number;
   margin_pct: number;
+  model_win_pct: number;
+  fair_odds: number;
+  edge_pct: number;
+  signal_label: "LEAN" | "STEAM" | "NEUTRAL";
   empirical_win_pct: number | null;
   last_fetched_at: string;
   grade_status: GradeStatus;
@@ -61,7 +67,8 @@ export interface LineFeature {
 export function buildLineFeatures(
   ticks: RawTick[],
   results: RawResult[],
-  gradedOutcomes: RawGradedOutcome[] = []
+  gradedOutcomes: RawGradedOutcome[] = [],
+  nowMs: number = 0
 ): LineFeature[] {
   const sorted = [...ticks].sort(
     (a, b) => new Date(a.fetched_at).getTime() - new Date(b.fetched_at).getTime()
@@ -120,6 +127,14 @@ export function buildLineFeatures(
       currOdds > 0 ? Number((((openOdds - currOdds) / currOdds) * 100).toFixed(2)) : 0;
     const rawImpliedPct = currOdds > 0 ? Number((100 / currOdds).toFixed(1)) : 0;
 
+    const commenceMs = new Date(first.commence_time).getTime();
+    const hasClientClock = nowMs > 0 && !Number.isNaN(commenceMs);
+    const minutesToKickoff = hasClientClock
+      ? Math.round((commenceMs - nowMs) / 60000)
+      : 9999;
+    const isLiveWindow =
+      hasClientClock && minutesToKickoff <= 0 && minutesToKickoff >= -150;
+
     const pairKey = `${first.match_id}__${Number(first.point).toFixed(2)}`;
     const pair = latestPairOdds.get(pairKey);
     let noVigPct = rawImpliedPct;
@@ -133,6 +148,21 @@ export function buildLineFeatures(
       const sideImp = first.outcome_name === "Over" ? impOver : impUnder;
       noVigPct = Number(((sideImp / sumImp) * 100).toFixed(1));
     }
+
+    const driftShift = Math.max(-5, Math.min(6, -floatMovePct * 0.75));
+    const historyWeight =
+      overallEmpiricalWinRate !== null && settledNonPush.length >= 10 ? 0.2 : 0;
+    const baseAnchor =
+      historyWeight > 0 && overallEmpiricalWinRate !== null
+        ? noVigPct * (1 - historyWeight) + overallEmpiricalWinRate * historyWeight
+        : noVigPct;
+    const modelWinPct = Number(
+      Math.max(5, Math.min(95, baseAnchor + driftShift)).toFixed(1)
+    );
+    const fairOdds = Number((100 / modelWinPct).toFixed(2));
+    const edgePct = Number((modelWinPct - noVigPct).toFixed(1));
+    const signalLabel: "LEAN" | "STEAM" | "NEUTRAL" =
+      floatMovePct <= -2.0 ? "STEAM" : edgePct >= 2.0 ? "LEAN" : "NEUTRAL";
 
     const lookupKey = `${first.match_id}__${Number(first.point).toFixed(2)}__${first.outcome_name}`;
     const storedOutcome = outcomeByLineKey.get(lookupKey);
@@ -172,6 +202,8 @@ export function buildLineFeatures(
       home_team: first.home_team,
       away_team: first.away_team,
       commence_time: first.commence_time,
+      is_live_window: isLiveWindow,
+      minutes_to_kickoff: minutesToKickoff,
       point: Number(first.point),
       outcome_name: first.outcome_name,
       open_odds: openOdds,
@@ -186,6 +218,10 @@ export function buildLineFeatures(
       raw_implied_pct: rawImpliedPct,
       no_vig_pct: noVigPct,
       margin_pct: marginPct,
+      model_win_pct: modelWinPct,
+      fair_odds: fairOdds,
+      edge_pct: edgePct,
+      signal_label: signalLabel,
       empirical_win_pct: overallEmpiricalWinRate,
       last_fetched_at: last.fetched_at,
       grade_status: gradeStatus,

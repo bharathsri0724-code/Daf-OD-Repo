@@ -10,6 +10,17 @@ import {
   RawTick,
 } from "@/lib/analytics";
 
+type WindowFilter = "ALL" | "LIVE" | "PRE_3H" | "PRE_6H" | "PRE_12H" | "PRE_24H";
+
+const WINDOW_OPTIONS: { key: WindowFilter; label: string }[] = [
+  { key: "ALL", label: "All" },
+  { key: "LIVE", label: "Live" },
+  { key: "PRE_3H", label: "Pre 3h" },
+  { key: "PRE_6H", label: "Pre 6h" },
+  { key: "PRE_12H", label: "Pre 12h" },
+  { key: "PRE_24H", label: "Pre 24h" },
+];
+
 const ODDS_PRESETS = [
   { label: "All Odds (1.01 – 100.0)", min: 1.01, max: 100.0 },
   { label: "Short Favorites (1.01 – 1.55)", min: 1.01, max: 1.55 },
@@ -28,7 +39,21 @@ function formatInr(amount: number): string {
 function toLocalDateKey(isoString: string): string {
   const dt = new Date(isoString);
   if (Number.isNaN(dt.getTime())) return "";
-  return dt.toLocaleDateString("en-CA"); // YYYY-MM-DD in local timezone
+  return dt.toLocaleDateString("en-CA");
+}
+
+function matchesWindow(line: LineFeature, windowFilter: WindowFilter): boolean {
+  if (windowFilter === "ALL") return true;
+  if (windowFilter === "LIVE") return line.is_live_window;
+  const maxMins =
+    windowFilter === "PRE_3H"
+      ? 180
+      : windowFilter === "PRE_6H"
+      ? 360
+      : windowFilter === "PRE_12H"
+      ? 720
+      : 1440;
+  return line.minutes_to_kickoff > 0 && line.minutes_to_kickoff <= maxMins;
 }
 
 function OddsSparkline({ values }: { values: number[] }) {
@@ -158,6 +183,7 @@ export default function SportsbookTerminalPage() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
 
+  const [nowMs, setNowMs] = useState<number>(0);
   const [ticks, setTicks] = useState<RawTick[]>([]);
   const [results, setResults] = useState<RawResult[]>([]);
   const [gradedOutcomes, setGradedOutcomes] = useState<RawGradedOutcome[]>([]);
@@ -165,6 +191,8 @@ export default function SportsbookTerminalPage() {
   const [autoSync, setAutoSync] = useState(true);
   const [activeTab, setActiveTab] = useState<"MARKETS" | "SETTLED">("MARKETS");
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [windowFilter, setWindowFilter] = useState<WindowFilter>("ALL");
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedLeague, setSelectedLeague] = useState("ALL");
   const [selectedSide, setSelectedSide] = useState<"ALL" | "Over" | "Under">("ALL");
@@ -253,10 +281,19 @@ export default function SportsbookTerminalPage() {
       setTicks((tickRows as RawTick[]) ?? []);
       setResults((resultRows as RawResult[]) ?? []);
       setGradedOutcomes((gradedRows as RawGradedOutcome[]) ?? []);
+      setNowMs(Date.now());
     } finally {
       setLoadingData(false);
     }
   }
+
+  useEffect(() => {
+    setNowMs(Date.now());
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     checkSessionAndMfa();
@@ -346,8 +383,8 @@ export default function SportsbookTerminalPage() {
   }
 
   const allFeatures = useMemo(
-    () => buildLineFeatures(ticks, results, gradedOutcomes),
-    [ticks, results, gradedOutcomes]
+    () => buildLineFeatures(ticks, results, gradedOutcomes, nowMs),
+    [ticks, results, gradedOutcomes, nowMs]
   );
 
   const availableDates = useMemo(() => {
@@ -372,7 +409,13 @@ export default function SportsbookTerminalPage() {
   }, [allFeatures]);
 
   const filteredLines = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return allFeatures.filter((line) => {
+      if (q) {
+        const hay = `${line.home_team} ${line.away_team} ${line.league} ${line.point}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (!matchesWindow(line, windowFilter)) return false;
       if (selectedDate && toLocalDateKey(line.commence_time) !== selectedDate) {
         return false;
       }
@@ -387,6 +430,8 @@ export default function SportsbookTerminalPage() {
     });
   }, [
     allFeatures,
+    searchQuery,
+    windowFilter,
     selectedDate,
     activeTab,
     selectedLeague,
@@ -406,6 +451,7 @@ export default function SportsbookTerminalPage() {
         home_team: string;
         away_team: string;
         commence_time: string;
+        is_live_window: boolean;
         final_score_label: string | null;
         lines: LineFeature[];
       }
@@ -425,6 +471,7 @@ export default function SportsbookTerminalPage() {
           home_team: line.home_team,
           away_team: line.away_team,
           commence_time: line.commence_time,
+          is_live_window: line.is_live_window,
           final_score_label: line.final_score_label,
           lines: [line],
         });
@@ -643,16 +690,59 @@ export default function SportsbookTerminalPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-fuchsia-200">
               <IconFilter />
-              Calendar & Filters
+              Search & Filters
             </div>
-            {selectedDate && (
+            {(selectedDate || searchQuery || windowFilter !== "ALL") && (
               <button
-                onClick={() => setSelectedDate("")}
+                type="button"
+                onClick={() => {
+                  setSelectedDate("");
+                  setSearchQuery("");
+                  setWindowFilter("ALL");
+                }}
                 className="text-[11px] font-semibold text-cyan-300 hover:underline"
               >
-                All Dates
+                Reset
               </button>
             )}
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-medium text-cyan-200">
+              Search Team / League
+            </label>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="e.g. Arsenal, J-League, 2.5..."
+              className="w-full rounded-xl bg-[#090f21] border border-cyan-400/35 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-300"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-medium text-cyan-200">
+              Live & Pre-Match Window
+            </label>
+            <div className="grid grid-cols-3 gap-1.5">
+              {WINDOW_OPTIONS.map((opt) => {
+                const active = windowFilter === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setWindowFilter(opt.key)}
+                    className={`rounded-xl py-1.5 px-2 text-xs font-bold border transition ${
+                      active
+                        ? "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 border-cyan-200 shadow-md shadow-cyan-500/20"
+                        : "bg-[#090f21] text-indigo-100 border-indigo-400/20 hover:border-cyan-400/40"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="space-y-2">
@@ -799,30 +889,35 @@ export default function SportsbookTerminalPage() {
         </aside>
 
         <section className="lg:col-span-6 space-y-3">
-          {selectedDate && (
-            <div className="flex items-center justify-between rounded-xl bg-indigo-950/80 border border-cyan-400/30 px-4 py-2 text-xs">
+          {(selectedDate || searchQuery || windowFilter !== "ALL") && (
+            <div className="flex items-center justify-between rounded-xl bg-indigo-950/80 border border-cyan-400/30 px-4 py-2 text-xs flex-wrap gap-2">
               <div>
-                <span className="text-cyan-300 font-bold">Date: {selectedDate}</span>
+                <span className="text-cyan-300 font-bold">
+                  {windowFilter !== "ALL" ? `Window: ${windowFilter}` : "All Windows"}
+                  {selectedDate ? ` • Date: ${selectedDate}` : ""}
+                  {searchQuery ? ` • Query: "${searchQuery}"` : ""}
+                </span>
                 <span className="text-indigo-200/75 ml-2">
                   • {matchCards.length} matches shown
                 </span>
               </div>
               <button
-                onClick={() => setSelectedDate("")}
+                type="button"
+                onClick={() => {
+                  setSelectedDate("");
+                  setSearchQuery("");
+                  setWindowFilter("ALL");
+                }}
                 className="text-cyan-200 hover:text-white font-semibold"
               >
-                Clear Date
+                Clear
               </button>
             </div>
           )}
 
           {matchCards.length === 0 ? (
             <div className="rounded-2xl bg-[#131c38] border border-indigo-400/20 p-8 text-center text-xs text-indigo-200/80">
-              {selectedDate
-                ? `No matches or results found for ${selectedDate} with current filters.`
-                : activeTab === "SETTLED"
-                ? "No settled Dafabet lines match the current filters yet."
-                : "No matching Dafabet Over/Under lines found for the current filters."}
+              No matching Dafabet Over/Under lines found for the active search, window, date, or filters.
             </div>
           ) : (
             matchCards.map((match, idx) => {
@@ -847,6 +942,11 @@ export default function SportsbookTerminalPage() {
                         >
                           {match.league}
                         </span>
+                        {match.is_live_window && !match.final_score_label && (
+                          <span className="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/40">
+                            LIVE WINDOW
+                          </span>
+                        )}
                         {match.final_score_label && (
                           <span className="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40">
                             Result: {match.final_score_label}
@@ -918,10 +1018,10 @@ export default function SportsbookTerminalPage() {
                               )}
                             </div>
                             <div className="text-[11px] text-indigo-200/75 flex items-center gap-1 mt-0.5">
-                              <span>Open {line.open_odds.toFixed(2)}</span>
+                              <span>Pred {line.model_win_pct.toFixed(1)}%</span>
                               <span>•</span>
                               <span className="text-cyan-300/90">
-                                No-Vig {line.no_vig_pct.toFixed(1)}%
+                                Fair {line.fair_odds.toFixed(2)}
                               </span>
                             </div>
                           </div>
@@ -962,7 +1062,7 @@ export default function SportsbookTerminalPage() {
         <aside className="lg:col-span-3 rounded-2xl bg-gradient-to-b from-[#172142] via-[#121a34] to-[#0d1428] border border-cyan-400/25 p-4 space-y-4 h-fit shadow-xl shadow-indigo-950/60">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-200">
             <IconTrending />
-            Market Math & Drift Slip
+            Prediction & Drift Slip
           </div>
 
           {!activeLine ? (
@@ -1003,7 +1103,7 @@ export default function SportsbookTerminalPage() {
                   {shownOddsForSlip(activeLine).toFixed(2)}
                 </div>
                 <div className="text-[11px] text-indigo-200/75 mt-1">
-                  Range: {activeLine.min_odds.toFixed(2)} –{" "}
+                  Open {activeLine.open_odds.toFixed(2)} • Range {activeLine.min_odds.toFixed(2)} –{" "}
                   {activeLine.max_odds.toFixed(2)} ({activeLine.snapshots} ticks)
                 </div>
                 <div className="mt-2 pt-2 border-t border-indigo-400/15">
@@ -1022,27 +1122,30 @@ export default function SportsbookTerminalPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-xl bg-[#090f21] border border-indigo-400/25 p-2.5">
-                  <div className="text-[11px] text-indigo-200/70">Opening Odds</div>
-                  <div className="font-extrabold text-cyan-200 mt-0.5">
-                    {activeLine.open_odds.toFixed(2)}
+                <div className="rounded-xl bg-[#090f21] border border-fuchsia-400/30 p-2.5">
+                  <div className="text-[11px] text-fuchsia-200/75">Pred. Win Prob.</div>
+                  <div className="font-extrabold text-fuchsia-300 mt-0.5">
+                    {activeLine.model_win_pct.toFixed(1)}% ({activeLine.signal_label})
                   </div>
                 </div>
-                <div className="rounded-xl bg-[#090f21] border border-fuchsia-400/30 p-2.5">
-                  <div className="text-[11px] text-fuchsia-200/75">Price Drift (CLV)</div>
+                <div className="rounded-xl bg-[#090f21] border border-indigo-400/25 p-2.5">
+                  <div className="text-[11px] text-indigo-200/70">Fair Odds / Edge</div>
                   <div
                     className={`font-extrabold mt-0.5 ${
-                      activeLine.clv_pct >= 0 ? "text-emerald-300" : "text-amber-300"
+                      activeLine.edge_pct >= 0 ? "text-emerald-300" : "text-amber-300"
                     }`}
                   >
-                    {activeLine.clv_pct > 0 ? "+" : ""}
-                    {activeLine.clv_pct.toFixed(2)}%
+                    {activeLine.fair_odds.toFixed(2)} /{" "}
+                    {activeLine.edge_pct > 0 ? "+" : ""}
+                    {activeLine.edge_pct.toFixed(1)}%
                   </div>
                 </div>
                 <div className="rounded-xl bg-[#090f21] border border-indigo-400/25 p-2.5">
-                  <div className="text-[11px] text-indigo-200/70">No-Vig Implied</div>
-                  <div className="font-extrabold text-white mt-0.5">
-                    {activeLine.no_vig_pct.toFixed(1)}%
+                  <div className="text-[11px] text-indigo-200/70">No-Vig / CLV</div>
+                  <div className="font-extrabold text-cyan-200 mt-0.5">
+                    {activeLine.no_vig_pct.toFixed(1)}% /{" "}
+                    {activeLine.clv_pct > 0 ? "+" : ""}
+                    {activeLine.clv_pct.toFixed(1)}%
                   </div>
                 </div>
                 <div className="rounded-xl bg-[#090f21] border border-emerald-400/25 p-2.5">
