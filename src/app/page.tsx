@@ -12,6 +12,30 @@ import {
 
 type WindowFilter = "ALL" | "LIVE" | "PRE_3H" | "PRE_6H" | "PRE_12H" | "PRE_24H";
 
+interface LiveScoreItem {
+  id: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeScore: string;
+  awayScore: string;
+  totalGoals: number;
+  statusDetail: string;
+  isLive: boolean;
+  leagueName: string;
+}
+
+interface MatchGroup {
+  match_id: string;
+  league: string;
+  home_team: string;
+  away_team: string;
+  commence_time: string;
+  is_live_window: boolean;
+  final_score_label: string | null;
+  live_score: LiveScoreItem | null;
+  lines: LineFeature[];
+}
+
 const WINDOW_OPTIONS: { key: WindowFilter; label: string }[] = [
   { key: "ALL", label: "All" },
   { key: "LIVE", label: "Live" },
@@ -40,6 +64,39 @@ function toLocalDateKey(isoString: string): string {
   const dt = new Date(isoString);
   if (Number.isNaN(dt.getTime())) return "";
   return dt.toLocaleDateString("en-CA");
+}
+
+function normalizeTeamName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/\b(fc|cf|sc|ac|as|bk|fk|afc|ssc|ud|cd|sd|nk|gnk|b|u21|u23|ii|united|city)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function matchLiveScore(
+  homeTeam: string,
+  awayTeam: string,
+  scores: LiveScoreItem[]
+): LiveScoreItem | null {
+  const hNorm = normalizeTeamName(homeTeam);
+  const aNorm = normalizeTeamName(awayTeam);
+  if (!hNorm || !aNorm) return null;
+
+  for (const s of scores) {
+    const sh = normalizeTeamName(s.homeTeam);
+    const sa = normalizeTeamName(s.awayTeam);
+    const direct =
+      (sh.includes(hNorm) || hNorm.includes(sh)) &&
+      (sa.includes(aNorm) || aNorm.includes(sa));
+    const swapped =
+      (sh.includes(aNorm) || aNorm.includes(sh)) &&
+      (sa.includes(hNorm) || hNorm.includes(sa));
+    if (direct || swapped) {
+      return s;
+    }
+  }
+  return null;
 }
 
 function matchesWindow(line: LineFeature, windowFilter: WindowFilter): boolean {
@@ -169,6 +226,20 @@ function IconTrending() {
   );
 }
 
+function IconChevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      className={`w-4 h-4 text-slate-600 transition-transform ${open ? "rotate-180" : ""}`}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+    >
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
 export default function SportsbookTerminalPage() {
   const supabase = useMemo(() => getSupabaseBrowserClient(), []);
 
@@ -187,6 +258,9 @@ export default function SportsbookTerminalPage() {
   const [ticks, setTicks] = useState<RawTick[]>([]);
   const [results, setResults] = useState<RawResult[]>([]);
   const [gradedOutcomes, setGradedOutcomes] = useState<RawGradedOutcome[]>([]);
+  const [liveScores, setLiveScores] = useState<LiveScoreItem[]>([]);
+  const [collapsedLeagues, setCollapsedLeagues] = useState<Record<string, boolean>>({});
+  const [expandedMatchIds, setExpandedMatchIds] = useState<Record<string, boolean>>({});
   const [loadingData, setLoadingData] = useState(false);
   const [autoSync, setAutoSync] = useState(true);
   const [activeTab, setActiveTab] = useState<"MARKETS" | "SETTLED">("MARKETS");
@@ -254,6 +328,19 @@ export default function SportsbookTerminalPage() {
     setAuthReady(true);
   }
 
+  async function fetchLiveScores() {
+    try {
+      const res = await fetch("/api/live-scores", { cache: "no-store" });
+      if (!res.ok) return;
+      const payload = await res.json();
+      if (Array.isArray(payload?.scores)) {
+        setLiveScores(payload.scores as LiveScoreItem[]);
+      }
+    } catch {
+      // Ignore transient live score network errors
+    }
+  }
+
   async function fetchMarketData() {
     setLoadingData(true);
     try {
@@ -282,6 +369,7 @@ export default function SportsbookTerminalPage() {
       setResults((resultRows as RawResult[]) ?? []);
       setGradedOutcomes((gradedRows as RawGradedOutcome[]) ?? []);
       setNowMs(Date.now());
+      await fetchLiveScores();
     } finally {
       setLoadingData(false);
     }
@@ -318,6 +406,20 @@ export default function SportsbookTerminalPage() {
     }, 60000);
     return () => clearInterval(interval);
   }, [userId, mfaRequired, autoSync]);
+
+  function toggleLeagueCollapse(leagueName: string) {
+    setCollapsedLeagues((prev) => ({
+      ...prev,
+      [leagueName]: !prev[leagueName],
+    }));
+  }
+
+  function toggleMatchMore(matchId: string) {
+    setExpandedMatchIds((prev) => ({
+      ...prev,
+      [matchId]: !prev[matchId],
+    }));
+  }
 
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
@@ -442,30 +544,18 @@ export default function SportsbookTerminalPage() {
     steamOnly,
   ]);
 
-  const matchCards = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        match_id: string;
-        league: string;
-        home_team: string;
-        away_team: string;
-        commence_time: string;
-        is_live_window: boolean;
-        final_score_label: string | null;
-        lines: LineFeature[];
-      }
-    >();
+  const leagueGroups = useMemo(() => {
+    const matchMap = new Map<string, MatchGroup>();
 
     for (const line of filteredLines) {
-      const existing = map.get(line.match_id);
+      const existing = matchMap.get(line.match_id);
       if (existing) {
         existing.lines.push(line);
         if (!existing.final_score_label && line.final_score_label) {
           existing.final_score_label = line.final_score_label;
         }
       } else {
-        map.set(line.match_id, {
+        matchMap.set(line.match_id, {
           match_id: line.match_id,
           league: line.league,
           home_team: line.home_team,
@@ -473,13 +563,29 @@ export default function SportsbookTerminalPage() {
           commence_time: line.commence_time,
           is_live_window: line.is_live_window,
           final_score_label: line.final_score_label,
+          live_score: matchLiveScore(line.home_team, line.away_team, liveScores),
           lines: [line],
         });
       }
     }
 
-    return Array.from(map.values());
-  }, [filteredLines]);
+    const byLeague = new Map<string, MatchGroup[]>();
+    for (const m of matchMap.values()) {
+      const arr = byLeague.get(m.league) ?? [];
+      arr.push(m);
+      byLeague.set(m.league, arr);
+    }
+
+    return Array.from(byLeague.entries()).map(([league, matches]) => ({
+      league,
+      matches,
+    }));
+  }, [filteredLines, liveScores]);
+
+  const totalMatchCount = useMemo(
+    () => leagueGroups.reduce((acc, g) => acc + g.matches.length, 0),
+    [leagueGroups]
+  );
 
   const activeLine = useMemo(() => {
     if (!allFeatures.length) return null;
@@ -506,13 +612,13 @@ export default function SportsbookTerminalPage() {
   if (!userEmail || mfaRequired) {
     return (
       <div className={`${canvasBg} items-center justify-center p-4`}>
-        <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 p-7 shadow-xl shadow-sky-900/5">
+        <div className="w-full max-w-md rounded-2xl bg-white border border-slate-300 p-7 shadow-xl shadow-sky-900/5">
           <div className="flex items-center gap-2.5 mb-2">
             <div className="p-2 rounded-xl bg-sky-50 border border-sky-200">
               <IconShield />
             </div>
             <h1 className="text-xl font-bold tracking-tight bg-gradient-to-r from-sky-700 via-teal-600 to-violet-600 bg-clip-text text-transparent">
-              OvrLine Terminal Auth
+              Dream Quantam Terminal Auth
             </h1>
           </div>
           <p className="text-xs text-slate-600 mb-6">
@@ -627,7 +733,7 @@ export default function SportsbookTerminalPage() {
         </div>
 
         <div className="flex items-center gap-2 text-xs flex-wrap">
-          <div className="flex rounded-xl bg-slate-100 border border-slate-200 p-0.5">
+          <div className="flex rounded-xl bg-slate-200/70 border border-slate-300 p-0.5">
             <button
               onClick={() => setActiveTab("MARKETS")}
               className={`px-3 py-1 rounded-lg font-bold transition ${
@@ -685,12 +791,12 @@ export default function SportsbookTerminalPage() {
         </div>
       </header>
 
-      <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1600px] w-full mx-auto">
-        <aside className="lg:col-span-3 rounded-2xl bg-slate-50/95 border border-slate-300/90 p-4 space-y-5 h-fit shadow-sm">
+      <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1720px] w-full mx-auto">
+        <aside className="lg:col-span-2 rounded-2xl bg-slate-100/95 border border-slate-300 p-3.5 space-y-4 h-fit shadow-xs">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-violet-700">
               <IconFilter />
-              Search & Filters
+              Filters
             </div>
             {(selectedDate || searchQuery || windowFilter !== "ALL") && (
               <button
@@ -707,7 +813,7 @@ export default function SportsbookTerminalPage() {
             )}
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <label className="block text-xs font-semibold text-slate-700">
               Search Team / League
             </label>
@@ -715,16 +821,16 @@ export default function SportsbookTerminalPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="e.g. Arsenal, J-League, 2.5..."
+              placeholder="e.g. Arsenal, J-League..."
               className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <label className="block text-xs font-semibold text-slate-700">
               Live & Pre-Match Window
             </label>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-3 gap-1">
               {WINDOW_OPTIONS.map((opt) => {
                 const active = windowFilter === opt.key;
                 return (
@@ -732,10 +838,10 @@ export default function SportsbookTerminalPage() {
                     key={opt.key}
                     type="button"
                     onClick={() => setWindowFilter(opt.key)}
-                    className={`rounded-xl py-1.5 px-2 text-xs font-bold border transition ${
+                    className={`rounded-xl py-1.5 px-1.5 text-[11px] font-bold border transition ${
                       active
                         ? "bg-gradient-to-r from-sky-600 to-teal-500 text-white border-sky-600 shadow-xs"
-                        : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300"
+                        : "bg-white text-slate-700 border-slate-200 hover:border-sky-300"
                     }`}
                   >
                     {opt.label}
@@ -745,7 +851,7 @@ export default function SportsbookTerminalPage() {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <label className="block text-xs font-semibold text-slate-700">
               Match Date Calendar
             </label>
@@ -756,7 +862,7 @@ export default function SportsbookTerminalPage() {
               className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             />
             {availableDates.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
+              <div className="flex flex-wrap gap-1 pt-1">
                 {availableDates.map(([dKey, count]) => {
                   const active = selectedDate === dKey;
                   return (
@@ -767,7 +873,7 @@ export default function SportsbookTerminalPage() {
                       className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition ${
                         active
                           ? "bg-sky-600 text-white border-sky-600"
-                          : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300"
+                          : "bg-white text-slate-700 border-slate-200 hover:border-sky-300"
                       }`}
                     >
                       {dKey.slice(5)} ({count})
@@ -779,13 +885,13 @@ export default function SportsbookTerminalPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
               League
             </label>
             <select
               value={selectedLeague}
               onChange={(e) => setSelectedLeague(e.target.value)}
-              className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
+              className="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             >
               {leagues.map((lg) => (
                 <option key={lg} value={lg}>
@@ -796,18 +902,18 @@ export default function SportsbookTerminalPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
               Side
             </label>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-3 gap-1">
               {(["ALL", "Over", "Under"] as const).map((s) => (
                 <button
                   key={s}
                   onClick={() => setSelectedSide(s)}
-                  className={`rounded-xl py-1.5 text-xs font-bold border transition ${
+                  className={`rounded-xl py-1.5 text-[11px] font-bold border transition ${
                     selectedSide === s
                       ? "bg-gradient-to-r from-sky-600 to-teal-500 text-white border-sky-600 shadow-xs"
-                      : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300"
+                      : "bg-white text-slate-700 border-slate-200 hover:border-sky-300"
                   }`}
                 >
                   {s}
@@ -817,13 +923,13 @@ export default function SportsbookTerminalPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
               Goal Line
             </label>
             <select
               value={selectedPoint}
               onChange={(e) => setSelectedPoint(e.target.value)}
-              className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
+              className="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             >
               {points.map((pt) => (
                 <option key={pt} value={pt}>
@@ -833,7 +939,7 @@ export default function SportsbookTerminalPage() {
             </select>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <label className="block text-xs font-semibold text-slate-700">
               Odds Range
             </label>
@@ -844,7 +950,7 @@ export default function SportsbookTerminalPage() {
                 setMinOdds(lo);
                 setMaxOdds(hi);
               }}
-              className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
+              className="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             >
               {ODDS_PRESETS.map((preset) => (
                 <option key={preset.label} value={`${preset.min}-${preset.max}`}>
@@ -852,15 +958,15 @@ export default function SportsbookTerminalPage() {
                 </option>
               ))}
             </select>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-1.5">
               <input
                 type="number"
                 step="0.05"
                 min="1.01"
                 value={minOdds}
                 onChange={(e) => setMinOdds(Number(e.target.value) || 1.01)}
-                placeholder="Min Odds"
-                className="rounded-xl bg-slate-50 border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
+                placeholder="Min"
+                className="rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
               />
               <input
                 type="number"
@@ -868,16 +974,16 @@ export default function SportsbookTerminalPage() {
                 min="1.01"
                 value={maxOdds}
                 onChange={(e) => setMaxOdds(Number(e.target.value) || 100.0)}
-                placeholder="Max Odds"
-                className="rounded-xl bg-slate-50 border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
+                placeholder="Max"
+                className="rounded-xl bg-white border border-slate-300 px-2 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
               />
             </div>
           </div>
 
-          <label className="flex items-center justify-between rounded-xl bg-amber-50/90 border border-amber-200 px-3 py-2.5 cursor-pointer hover:border-amber-300 transition">
-            <span className="flex items-center gap-2 text-xs font-semibold text-amber-900">
+          <label className="flex items-center justify-between rounded-xl bg-amber-50/90 border border-amber-200 px-2.5 py-2 cursor-pointer hover:border-amber-300 transition">
+            <span className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-900">
               <IconFlame />
-              Steam Moves Only (≤ -2%)
+              Steam (≤ -2%)
             </span>
             <input
               type="checkbox"
@@ -888,19 +994,19 @@ export default function SportsbookTerminalPage() {
           </label>
         </aside>
 
-        <section className="lg:col-span-6 space-y-3">
-          {(selectedDate || searchQuery || windowFilter !== "ALL") && (
-            <div className="flex items-center justify-between rounded-xl bg-white border border-sky-200 px-4 py-2 text-xs flex-wrap gap-2 shadow-xs">
-              <div>
-                <span className="text-sky-700 font-bold">
-                  {windowFilter !== "ALL" ? `Window: ${windowFilter}` : "All Windows"}
-                  {selectedDate ? ` • Date: ${selectedDate}` : ""}
-                  {searchQuery ? ` • Query: "${searchQuery}"` : ""}
-                </span>
-                <span className="text-slate-600 ml-2">
-                  • {matchCards.length} matches shown
-                </span>
-              </div>
+        <section className="lg:col-span-7 space-y-3">
+          <div className="flex items-center justify-between rounded-xl bg-slate-100/95 border border-slate-300 px-4 py-2 text-xs flex-wrap gap-2 shadow-xs">
+            <div>
+              <span className="text-sky-800 font-bold">
+                {totalMatchCount} Matches ({leagueGroups.length} Leagues)
+              </span>
+              <span className="text-slate-600 ml-2">
+                {windowFilter !== "ALL" ? `• ${windowFilter}` : ""}
+                {selectedDate ? ` • ${selectedDate}` : ""}
+                {searchQuery ? ` • "${searchQuery}"` : ""}
+              </span>
+            </div>
+            {(selectedDate || searchQuery || windowFilter !== "ALL") && (
               <button
                 type="button"
                 onClick={() => {
@@ -908,154 +1014,134 @@ export default function SportsbookTerminalPage() {
                   setSearchQuery("");
                   setWindowFilter("ALL");
                 }}
-                className="text-sky-700 hover:underline font-semibold"
+                className="text-xs font-semibold text-rose-700 hover:underline"
               >
-                Clear
+                Clear Filters
               </button>
-            </div>
-          )}
+            )}
+          </div>
 
-          {matchCards.length === 0 ? (
-            <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center text-xs text-slate-600 shadow-sm">
+          {leagueGroups.length === 0 ? (
+            <div className="rounded-2xl bg-slate-100 border border-slate-300 p-8 text-center text-xs text-slate-600 shadow-xs">
               No matching Dafabet Over/Under lines found for the active search, window, date, or filters.
             </div>
           ) : (
-            matchCards.map((match, idx) => {
-              const leagueAccents = [
-                "text-sky-700 bg-sky-50 border-sky-200",
-                "text-violet-700 bg-violet-50 border-violet-200",
-                "text-amber-800 bg-amber-50 border-amber-200",
-                "text-emerald-700 bg-emerald-50 border-emerald-200",
-              ];
-              const badgeStyle = leagueAccents[idx % leagueAccents.length];
+            <div className="space-y-3">
+              {leagueGroups.map((group) => {
+                const isLeagueOpen = !collapsedLeagues[group.league];
 
-              return (
-                <div
-                  key={match.match_id}
-                  className="rounded-2xl bg-slate-100/90 border border-slate-300 p-4 hover:border-sky-500/70 shadow-xs transition"
-                >
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${badgeStyle}`}
-                        >
-                          {match.league}
+                return (
+                  <div
+                    key={group.league}
+                    className="rounded-2xl bg-slate-100/95 border border-slate-300 overflow-hidden shadow-xs"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleLeagueCollapse(group.league)}
+                      className="w-full px-4 py-2.5 bg-slate-200/75 hover:bg-slate-200 flex items-center justify-between text-left border-b border-slate-300/80 transition"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-extrabold text-slate-900">
+                          {group.league}
                         </span>
-                        {match.is_live_window && !match.final_score_label && (
-                          <span className="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                            LIVE WINDOW
-                          </span>
-                        )}
-                        {match.final_score_label && (
-                          <span className="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            Result: {match.final_score_label}
-                          </span>
-                        )}
+                        <span className="text-[11px] font-semibold text-slate-600 bg-white px-2 py-0.5 rounded-full border border-slate-300">
+                          {group.matches.length} {group.matches.length === 1 ? "match" : "matches"}
+                        </span>
                       </div>
-                      <h2 className="text-sm font-bold text-slate-900 mt-1.5">
-                        {match.home_team}{" "}
-                        <span className="text-violet-600 font-semibold">vs</span>{" "}
-                        {match.away_team}
-                      </h2>
-                    </div>
-                    <div className="text-right text-[11px] text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg">
-                      {new Date(match.commence_time).toLocaleString()}
-                    </div>
-                  </div>
+                      <IconChevron open={isLeagueOpen} />
+                    </button>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {match.lines.map((line) => {
-                      const isSelected = activeLine?.key === line.key;
-                      const isWon = line.grade_status === "WON";
-                      const isLost = line.grade_status === "LOST";
-                      const isShortening = line.float_move_pct < 0;
-                      const isDrifting = line.float_move_pct > 0;
-                      const shownOdds =
-                        isWon && line.winning_odds ? line.winning_odds : line.curr_odds;
+                    {isLeagueOpen && (
+                      <div className="p-3 space-y-2.5">
+                        {group.matches.map((match) => {
+                          const isMoreOpen = Boolean(expandedMatchIds[match.match_id]);
+                          const primaryLines = match.lines.slice(0, 2);
+                          const extraLines = match.lines.slice(2);
 
-                      const cardTone = isWon
-                        ? "bg-emerald-50/90 border-emerald-400 hover:border-emerald-500"
-                        : isLost
-                        ? "bg-rose-50/90 border-rose-300 hover:border-rose-400"
-                        : isShortening
-                        ? "bg-teal-50/60 border-teal-200 hover:border-teal-400"
-                        : "bg-white border-slate-300 hover:border-sky-500/70";
+                          const liveScoreBadge =
+                            match.live_score && !match.final_score_label
+                              ? `${match.live_score.homeTeam} ${match.live_score.homeScore} - ${match.live_score.awayScore} ${match.live_score.awayTeam}${
+                                  match.live_score.statusDetail
+                                    ? ` (${match.live_score.statusDetail})`
+                                    : ""
+                                }`
+                              : null;
 
-                      const oddsTone = isWon
-                        ? "text-emerald-700"
-                        : isLost
-                        ? "text-rose-600"
-                        : isShortening
-                        ? "text-emerald-700"
-                        : "text-sky-700";
+                          return (
+                            <div
+                              key={match.match_id}
+                              className="rounded-xl bg-white border border-slate-300 p-3.5 hover:border-sky-500/70 transition"
+                            >
+                              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                                <div className="space-y-1 min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    {(match.is_live_window || match.live_score?.isLive) &&
+                                      !match.final_score_label && (
+                                        <span className="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-300">
+                                          LIVE
+                                        </span>
+                                      )}
+                                    {liveScoreBadge && (
+                                      <span className="inline-block text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 border border-sky-300">
+                                        {liveScoreBadge}
+                                      </span>
+                                    )}
+                                    {match.final_score_label && (
+                                      <span className="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                        FT: {match.final_score_label}
+                                      </span>
+                                    )}
+                                  </div>
 
-                      return (
-                        <button
-                          key={line.key}
-                          onClick={() => setSelectedLineKey(line.key)}
-                          className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-left border transition ${cardTone} ${
-                            isSelected ? "ring-2 ring-sky-400/70" : ""
-                          }`}
-                        >
-                          <div>
-                            <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                              <span>
-                                {line.outcome_name} {line.point.toFixed(2)}
-                              </span>
-                              {line.grade_status !== "PENDING" && (
-                                <span
-                                  className={`text-[9px] px-1.5 py-0.5 rounded font-extrabold ${
-                                    isWon
-                                      ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                                      : isLost
-                                      ? "bg-rose-100 text-rose-700 border border-rose-300"
-                                      : "bg-amber-100 text-amber-800 border border-amber-300"
-                                  }`}
-                                >
-                                  {line.grade_status}
-                                </span>
+                                  <div className="text-sm font-bold text-slate-900">
+                                    {match.home_team}
+                                  </div>
+                                  <div className="text-sm font-bold text-slate-900">
+                                    {match.away_team}
+                                  </div>
+
+                                  <div className="flex items-center gap-3 pt-0.5 text-[11px] text-slate-600 flex-wrap">
+                                    <span>{new Date(match.commence_time).toLocaleString()}</span>
+                                    {extraLines.length > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleMatchMore(match.match_id)}
+                                        className="inline-flex items-center gap-1 font-bold text-sky-700 hover:text-sky-900"
+                                      >
+                                        <span>
+                                          {isMoreOpen
+                                            ? "Less"
+                                            : `More (+${extraLines.length})`}
+                                        </span>
+                                        <IconChevron open={isMoreOpen} />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 md:w-[360px] shrink-0">
+                                  {primaryLines.map((line) =>
+                                    renderLineButton(line, activeLine?.key, setSelectedLineKey)
+                                  )}
+                                </div>
+                              </div>
+
+                              {isMoreOpen && extraLines.length > 0 && (
+                                <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
+                                  {extraLines.map((line) =>
+                                    renderLineButton(line, activeLine?.key, setSelectedLineKey)
+                                  )}
+                                </div>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-600 flex items-center gap-1 mt-0.5">
-                              <span>Pred {line.model_win_pct.toFixed(1)}%</span>
-                              <span>•</span>
-                              <span className="text-sky-700 font-medium">
-                                Fair {line.fair_odds.toFixed(2)}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="text-right">
-                            <div className={`text-sm font-extrabold ${oddsTone}`}>
-                              {shownOdds.toFixed(2)}
-                            </div>
-                            <div
-                              className={`text-[11px] font-bold inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md mt-0.5 ${
-                                isWon
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : isLost
-                                  ? "bg-rose-100 text-rose-700"
-                                  : isShortening
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : isDrifting
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-slate-200/80 text-slate-700"
-                              }`}
-                            >
-                              {isShortening && <IconArrowDown />}
-                              {isDrifting && <IconArrowUp />}
-                              {line.float_move_pct > 0 ? "+" : ""}
-                              {line.float_move_pct.toFixed(2)}%
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                </div>
-              );
-            })
+                );
+              })}
+            </div>
           )}
         </section>
 
@@ -1122,7 +1208,7 @@ export default function SportsbookTerminalPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-xl bg-violet-50/70 border border-violet-200 p-2.5">
+                <div className="rounded-xl bg-violet-50/80 border border-violet-200 p-2.5">
                   <div className="text-[11px] text-violet-700">Pred. Win Prob.</div>
                   <div className="font-extrabold text-violet-900 mt-0.5">
                     {activeLine.model_win_pct.toFixed(1)}% ({activeLine.signal_label})
@@ -1148,7 +1234,7 @@ export default function SportsbookTerminalPage() {
                     {activeLine.clv_pct.toFixed(1)}%
                   </div>
                 </div>
-                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-2.5">
+                <div className="rounded-xl bg-emerald-50/80 border border-emerald-200 p-2.5">
                   <div className="text-[11px] text-emerald-800">Book Margin / Hist.</div>
                   <div className="font-extrabold text-slate-900 mt-0.5">
                     {activeLine.margin_pct.toFixed(1)}% /{" "}
@@ -1185,6 +1271,99 @@ export default function SportsbookTerminalPage() {
         </aside>
       </main>
     </div>
+  );
+}
+
+function renderLineButton(
+  line: LineFeature,
+  selectedKey: string | null | undefined,
+  onSelect: (key: string) => void
+) {
+  const isSelected = selectedKey === line.key;
+  const isWon = line.grade_status === "WON";
+  const isLost = line.grade_status === "LOST";
+  const isShortening = line.float_move_pct < 0;
+  const isDrifting = line.float_move_pct > 0;
+  const shownOdds =
+    isWon && line.winning_odds ? line.winning_odds : line.curr_odds;
+
+  const cardTone = isWon
+    ? "bg-emerald-50 border-emerald-400 hover:border-emerald-500"
+    : isLost
+    ? "bg-rose-50 border-rose-300 hover:border-rose-400"
+    : isShortening
+    ? "bg-teal-50/70 border-teal-200 hover:border-teal-400"
+    : "bg-slate-50 border-slate-300 hover:border-sky-400";
+
+  const oddsTone = isWon
+    ? "text-emerald-700"
+    : isLost
+    ? "text-rose-600"
+    : isShortening
+    ? "text-emerald-700"
+    : "text-sky-700";
+
+  return (
+    <button
+      key={line.key}
+      type="button"
+      onClick={() => onSelect(line.key)}
+      className={`flex items-center justify-between rounded-xl px-3 py-2 text-left border transition ${cardTone} ${
+        isSelected ? "ring-2 ring-sky-400/70" : ""
+      }`}
+    >
+      <div className="min-w-0 pr-2">
+        <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+          <span className="truncate">
+            {line.outcome_name} {line.point.toFixed(2)}
+          </span>
+          {line.grade_status !== "PENDING" && (
+            <span
+              className={`text-[9px] px-1.5 py-0.5 rounded font-extrabold ${
+                isWon
+                  ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                  : isLost
+                  ? "bg-rose-100 text-rose-700 border border-rose-300"
+                  : "bg-amber-100 text-amber-800 border border-amber-300"
+              }`}
+            >
+              {line.grade_status}
+            </span>
+          )}
+        </div>
+        <div className="text-[10px] text-slate-600 flex items-center gap-1 mt-0.5">
+          <span>Pred {line.model_win_pct.toFixed(1)}%</span>
+          <span>•</span>
+          <span className="text-sky-700 font-medium">
+            Fair {line.fair_odds.toFixed(2)}
+          </span>
+        </div>
+      </div>
+
+      <div className="text-right shrink-0">
+        <div className={`text-sm font-extrabold ${oddsTone}`}>
+          {shownOdds.toFixed(2)}
+        </div>
+        <div
+          className={`text-[10px] font-bold inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md mt-0.5 ${
+            isWon
+              ? "bg-emerald-100 text-emerald-800"
+              : isLost
+              ? "bg-rose-100 text-rose-700"
+              : isShortening
+              ? "bg-emerald-100 text-emerald-800"
+              : isDrifting
+              ? "bg-amber-100 text-amber-800"
+              : "bg-slate-200/80 text-slate-700"
+          }`}
+        >
+          {isShortening && <IconArrowDown />}
+          {isDrifting && <IconArrowUp />}
+          {line.float_move_pct > 0 ? "+" : ""}
+          {line.float_move_pct.toFixed(2)}%
+        </div>
+      </div>
+    </button>
   );
 }
 
