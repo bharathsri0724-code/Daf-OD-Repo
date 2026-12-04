@@ -64,6 +64,10 @@ export interface LineFeature {
   final_score_label: string | null;
 }
 
+function normalizeMatchId(id: string): string {
+  return (id || "").trim().replace(/^dafabet_/i, "");
+}
+
 function parseTimestampMs(value: string | null | undefined): number {
   if (!value) return Number.NaN;
   const trimmed = value.trim();
@@ -114,6 +118,7 @@ export function buildLineFeatures(
   const resultByMatchId = new Map<string, RawResult>();
   for (const r of results) {
     resultByMatchId.set(r.match_id, r);
+    resultByMatchId.set(normalizeMatchId(r.match_id), r);
   }
 
   const outcomeByLineKey = new Map<string, RawGradedOutcome>();
@@ -121,8 +126,9 @@ export function buildLineFeatures(
     const gPoint = Number.isFinite(Number(g.point))
       ? Number(g.point).toFixed(2)
       : "0.00";
+    outcomeByLineKey.set(`${g.match_id}__${gPoint}__${g.outcome_name}`, g);
     outcomeByLineKey.set(
-      `${g.match_id}__${gPoint}__${g.outcome_name}`,
+      `${normalizeMatchId(g.match_id)}__${gPoint}__${g.outcome_name}`,
       g
     );
   }
@@ -216,8 +222,12 @@ export function buildLineFeatures(
         ? Math.round((kickoffMs - effectiveNow) / 60000)
         : 9999;
 
-    const matchResult = resultByMatchId.get(last.match_id);
-    const graded = outcomeByLineKey.get(key);
+    const normId = normalizeMatchId(last.match_id);
+    const matchResult =
+      resultByMatchId.get(last.match_id) ?? resultByMatchId.get(normId);
+    const graded =
+      outcomeByLineKey.get(key) ??
+      outcomeByLineKey.get(`${normId}__${pointKey}__${last.outcome_name}`);
 
     const finalScoreLabel = matchResult
       ? `${matchResult.home_goals}-${matchResult.away_goals} (${matchResult.total_goals} goals)`
