@@ -1075,6 +1075,20 @@ export default function SportsbookTerminalPage() {
     if (!activeLine) return null;
     return liveScoreByMatchId.get(activeLine.match_id) ?? null;
   }, [activeLine, liveScoreByMatchId]);
+const latestTickMs = useMemo(() => {
+    let maxMs = 0;
+    for (const f of allFeatures) {
+      if (!f.last_fetched_at) continue;
+      const dt = new Date(
+        /[zZ]|[+-]\d{2}:?\d{2}$/.test(f.last_fetched_at)
+          ? f.last_fetched_at
+          : `${f.last_fetched_at}Z`
+      ).getTime();
+      if (!Number.isNaN(dt) && dt > maxMs) maxMs = dt;
+    }
+    return maxMs;
+  }, [allFeatures]);
+
 
   const canvasBg =
     "min-h-screen bg-[#e4e7ec] text-neutral-900 flex flex-col selection:bg-neutral-800/15 selection:text-neutral-950";
@@ -1181,19 +1195,6 @@ export default function SportsbookTerminalPage() {
   }
 
   const steamCount = filteredLines.filter((f) => f.float_move_pct <= -2.0).length;
-  const latestTickMs = useMemo(() => {
-    let maxMs = 0;
-    for (const f of allFeatures) {
-      if (!f.last_fetched_at) continue;
-      const dt = new Date(
-        /[zZ]|[+-]\d{2}:?\d{2}$/.test(f.last_fetched_at)
-          ? f.last_fetched_at
-          : `${f.last_fetched_at}Z`
-      ).getTime();
-      if (!Number.isNaN(dt) && dt > maxMs) maxMs = dt;
-    }
-    return maxMs;
-  }, [allFeatures]);
 
   const tickAgeMinutes =
     nowMs > 0 && latestTickMs > 0
