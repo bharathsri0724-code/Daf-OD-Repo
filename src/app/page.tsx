@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import {
   buildLineFeatures,
@@ -11,6 +11,7 @@ import {
 } from "@/lib/analytics";
 
 type WindowFilter = "ALL" | "LIVE" | "PRE_3H" | "PRE_6H" | "PRE_12H" | "PRE_24H";
+type BoardSortMode = "EDGE_DESC" | "STEAM_ASC" | "KICKOFF_ASC";
 
 interface LiveScoreItem {
   id: string;
@@ -33,6 +34,8 @@ interface MatchGroup {
   is_live_window: boolean;
   final_score_label: string | null;
   live_score: LiveScoreItem | null;
+  best_edge: number;
+  strongest_steam: number;
   lines: LineFeature[];
 }
 
@@ -111,6 +114,57 @@ function matchesWindow(line: LineFeature, windowFilter: WindowFilter): boolean {
       ? 720
       : 1440;
   return line.minutes_to_kickoff > 0 && line.minutes_to_kickoff <= maxMins;
+}
+
+function clampPct(val: number): number {
+  return Math.max(4, Math.min(96, val));
+}
+
+function LineAnatomyBar({ line }: { line: LineFeature }) {
+  const low = Math.min(line.min_odds, line.curr_odds, line.fair_odds);
+  const high = Math.max(line.max_odds, line.curr_odds, line.fair_odds);
+  const span = high - low || 0.01;
+  const nowPos = clampPct(((line.curr_odds - low) / span) * 100);
+  const fairPos = clampPct(((line.fair_odds - low) / span) * 100);
+  const confidenceLabel =
+    line.snapshots >= 5 ? "HIGH DEPTH" : line.snapshots >= 3 ? "BUILDING" : "LOW DATA";
+
+  return (
+    <div className="rounded-xl bg-[#060911] border border-slate-800/90 p-3 space-y-2">
+      <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-400">
+        <span>Price Anatomy · Open → Now</span>
+        <span className="text-emerald-300">{confidenceLabel}</span>
+      </div>
+
+      <div className="relative h-2 rounded-full bg-slate-800/90 overflow-visible my-2">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-cyan-500/70 to-emerald-400"
+          style={{ width: `${nowPos}%` }}
+        />
+        <div
+          title={`Fair Odds ${line.fair_odds.toFixed(2)}`}
+          className="absolute -top-1 h-4 w-1 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.75)]"
+          style={{ left: `calc(${fairPos}% - 2px)` }}
+        />
+        <div
+          title={`Current Odds ${line.curr_odds.toFixed(2)}`}
+          className="absolute -top-1 h-4 w-1.5 rounded-full bg-white shadow"
+          style={{ left: `calc(${nowPos}% - 3px)` }}
+        />
+      </div>
+
+      <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 tabular-nums">
+        <span>Min {low.toFixed(2)}</span>
+        <span className="text-emerald-300 font-semibold">
+          Now {line.curr_odds.toFixed(2)}
+        </span>
+        <span className="text-amber-300 font-semibold">
+          Fair {line.fair_odds.toFixed(2)}
+        </span>
+        <span>Max {high.toFixed(2)}</span>
+      </div>
+    </div>
+  );
 }
 
 function OddsSparkline({ values }: { values: number[] }) {
@@ -242,6 +296,7 @@ function IconChevron({ open }: { open: boolean }) {
 
 export default function SportsbookTerminalPage() {
   const supabase = useMemo(() => getSupabaseBrowserClient(), []);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const [authReady, setAuthReady] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -259,12 +314,12 @@ export default function SportsbookTerminalPage() {
   const [results, setResults] = useState<RawResult[]>([]);
   const [gradedOutcomes, setGradedOutcomes] = useState<RawGradedOutcome[]>([]);
   const [liveScores, setLiveScores] = useState<LiveScoreItem[]>([]);
-  // Default all leagues to collapsed until user expands them
   const [expandedLeagues, setExpandedLeagues] = useState<Record<string, boolean>>({});
   const [expandedMatchIds, setExpandedMatchIds] = useState<Record<string, boolean>>({});
   const [loadingData, setLoadingData] = useState(false);
   const [autoSync, setAutoSync] = useState(true);
   const [activeTab, setActiveTab] = useState<"MARKETS" | "SETTLED">("MARKETS");
+  const [sortMode, setSortMode] = useState<BoardSortMode>("EDGE_DESC");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [windowFilter, setWindowFilter] = useState<WindowFilter>("ALL");
@@ -382,6 +437,17 @@ export default function SportsbookTerminalPage() {
       setNowMs(Date.now());
     }, 30000);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   useEffect(() => {
@@ -552,6 +618,8 @@ export default function SportsbookTerminalPage() {
       const existing = matchMap.get(line.match_id);
       if (existing) {
         existing.lines.push(line);
+        existing.best_edge = Math.max(existing.best_edge, line.edge_pct);
+        existing.strongest_steam = Math.min(existing.strongest_steam, line.float_move_pct);
         if (!existing.final_score_label && line.final_score_label) {
           existing.final_score_label = line.final_score_label;
         }
@@ -565,10 +633,19 @@ export default function SportsbookTerminalPage() {
           is_live_window: line.is_live_window,
           final_score_label: line.final_score_label,
           live_score: matchLiveScore(line.home_team, line.away_team, liveScores),
+          best_edge: line.edge_pct,
+          strongest_steam: line.float_move_pct,
           lines: [line],
         });
       }
     }
+
+    const sortMatches = (arr: MatchGroup[]) =>
+      [...arr].sort((a, b) => {
+        if (sortMode === "EDGE_DESC") return b.best_edge - a.best_edge;
+        if (sortMode === "STEAM_ASC") return a.strongest_steam - b.strongest_steam;
+        return new Date(a.commence_time).getTime() - new Date(b.commence_time).getTime();
+      });
 
     const byLeague = new Map<string, MatchGroup[]>();
     for (const m of matchMap.values()) {
@@ -577,11 +654,25 @@ export default function SportsbookTerminalPage() {
       byLeague.set(m.league, arr);
     }
 
-    return Array.from(byLeague.entries()).map(([league, matches]) => ({
-      league,
-      matches,
-    }));
-  }, [filteredLines, liveScores]);
+    return Array.from(byLeague.entries())
+      .map(([league, matches]) => ({
+        league,
+        matches: sortMatches(matches),
+      }))
+      .sort((a, b) => {
+        if (sortMode === "EDGE_DESC") {
+          const maxA = Math.max(...a.matches.map((x) => x.best_edge));
+          const maxB = Math.max(...b.matches.map((x) => x.best_edge));
+          return maxB - maxA;
+        }
+        if (sortMode === "STEAM_ASC") {
+          const minA = Math.min(...a.matches.map((x) => x.strongest_steam));
+          const minB = Math.min(...b.matches.map((x) => x.strongest_steam));
+          return minA - minB;
+        }
+        return a.league.localeCompare(b.league);
+      });
+  }, [filteredLines, liveScores, sortMode]);
 
   const totalMatchCount = useMemo(
     () => leagueGroups.reduce((acc, g) => acc + g.matches.length, 0),
@@ -598,12 +689,12 @@ export default function SportsbookTerminalPage() {
   }, [allFeatures, filteredLines, selectedLineKey]);
 
   const canvasBg =
-    "min-h-screen bg-[#070b14] text-slate-100 flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200";
+    "min-h-screen bg-[#060911] text-slate-100 flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200";
 
   if (!authReady) {
     return (
       <div className={`${canvasBg} items-center justify-center`}>
-        <div className="px-4 py-2 rounded-full bg-[#0f172a] border border-slate-800 text-xs font-medium text-emerald-300 shadow-lg">
+        <div className="px-4 py-2 rounded-full bg-[#0d1322] border border-slate-800 text-xs font-medium text-emerald-300 shadow-lg">
           Initializing Dream Quantam session...
         </div>
       </div>
@@ -613,7 +704,7 @@ export default function SportsbookTerminalPage() {
   if (!userEmail || mfaRequired) {
     return (
       <div className={`${canvasBg} items-center justify-center p-4`}>
-        <div className="w-full max-w-md rounded-2xl bg-[#0f172a] border border-slate-800 p-7 shadow-2xl">
+        <div className="w-full max-w-md rounded-2xl bg-[#0d1322] border border-slate-800 p-7 shadow-2xl">
           <div className="flex items-center gap-2.5 mb-2">
             <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
               <IconShield />
@@ -625,7 +716,7 @@ export default function SportsbookTerminalPage() {
           <p className="text-xs text-slate-400 mb-6">
             {mfaRequired
               ? "Enter the 6-digit code from your authenticator app to complete MFA."
-              : "Sign in to access live/pre-match totals, steam drift, and settlement analytics."}
+              : "Sign in to access Dafabet totals, steam drift, live scores, and settlement analytics."}
           </p>
 
           {authError && (
@@ -648,7 +739,7 @@ export default function SportsbookTerminalPage() {
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value)}
                   placeholder="123456"
-                  className="w-full rounded-xl bg-[#070b14] border border-slate-700 px-3.5 py-2.5 text-sm font-mono tracking-widest text-white focus:outline-none focus:border-emerald-400"
+                  className="w-full rounded-xl bg-[#060911] border border-slate-700 px-3.5 py-2.5 text-sm font-mono tracking-widest text-white focus:outline-none focus:border-emerald-400"
                 />
               </div>
               <button
@@ -671,7 +762,7 @@ export default function SportsbookTerminalPage() {
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full rounded-xl bg-[#070b14] border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400"
+                  className="w-full rounded-xl bg-[#060911] border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400"
                 />
               </div>
               <div>
@@ -684,7 +775,7 @@ export default function SportsbookTerminalPage() {
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl bg-[#070b14] border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400"
+                  className="w-full rounded-xl bg-[#060911] border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400"
                 />
               </div>
               <button
@@ -713,7 +804,7 @@ export default function SportsbookTerminalPage() {
 
   return (
     <div className={canvasBg}>
-      <header className="border-b border-slate-800 bg-[#0c1322]/95 backdrop-blur px-5 py-3 flex flex-wrap items-center justify-between gap-4">
+      <header className="border-b border-slate-800/90 bg-[#0a0f1d]/95 backdrop-blur px-5 py-3 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="h-9 w-9 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-300 font-mono font-bold text-xs">
             DQ
@@ -732,7 +823,7 @@ export default function SportsbookTerminalPage() {
         </div>
 
         <div className="flex items-center gap-2 text-xs flex-wrap">
-          <div className="flex rounded-xl bg-[#070b14] border border-slate-800 p-0.5">
+          <div className="flex rounded-xl bg-[#060911] border border-slate-800 p-0.5">
             <button
               onClick={() => setActiveTab("MARKETS")}
               className={`px-3 py-1 rounded-lg font-semibold transition ${
@@ -755,7 +846,7 @@ export default function SportsbookTerminalPage() {
             </button>
           </div>
 
-          <div className="px-3 py-1 rounded-full bg-[#0f172a] border border-slate-800 text-slate-300 font-mono tabular-nums">
+          <div className="px-3 py-1 rounded-full bg-[#0d1322] border border-slate-800 text-slate-300 font-mono tabular-nums">
             <span>Lines </span>
             <span className="font-bold text-cyan-300">{filteredLines.length}</span>
           </div>
@@ -768,14 +859,14 @@ export default function SportsbookTerminalPage() {
             className={`px-3 py-1 rounded-full border text-xs font-mono font-semibold transition ${
               autoSync
                 ? "bg-cyan-950/70 border-cyan-500/35 text-cyan-300"
-                : "bg-[#0f172a] border-slate-800 text-slate-500"
+                : "bg-[#0d1322] border-slate-800 text-slate-500"
             }`}
           >
             60s Sync: {autoSync ? "ON" : "OFF"}
           </button>
           <button
             onClick={fetchMarketData}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0f172a] hover:bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0d1322] hover:bg-slate-800 border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-200 transition"
           >
             <IconRefresh spinning={loadingData} />
             Sync
@@ -791,8 +882,7 @@ export default function SportsbookTerminalPage() {
       </header>
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1720px] w-full mx-auto">
-        {/* Wider left filter column (3 cols) */}
-        <aside className="lg:col-span-3 rounded-2xl bg-[#0f172a] border border-slate-800 p-4 space-y-4 h-fit">
+        <aside className="lg:col-span-3 rounded-2xl bg-[#0d1322] border border-slate-800/90 p-4 space-y-4 h-fit">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
               <IconFilter />
@@ -814,15 +904,21 @@ export default function SportsbookTerminalPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-300">
-              Search Team / League
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold text-slate-300">
+                Search Team / League
+              </label>
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#060911] border border-slate-800 text-slate-400">
+                Ctrl K
+              </span>
+            </div>
             <input
+              ref={searchInputRef}
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Team, competition, or line..."
-              className="w-full rounded-xl bg-[#070b14] border border-slate-700 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
+              className="w-full rounded-xl bg-[#060911] border border-slate-700/90 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
             />
           </div>
 
@@ -841,7 +937,7 @@ export default function SportsbookTerminalPage() {
                     className={`rounded-xl py-1.5 px-2 text-xs font-semibold border transition ${
                       active
                         ? "bg-emerald-500 text-slate-950 border-emerald-400 font-bold"
-                        : "bg-[#070b14] text-slate-300 border-slate-800 hover:border-slate-600"
+                        : "bg-[#060911] text-slate-300 border-slate-800 hover:border-slate-600"
                     }`}
                   >
                     {opt.label}
@@ -859,7 +955,7 @@ export default function SportsbookTerminalPage() {
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full rounded-xl bg-[#070b14] border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-emerald-400"
+              className="w-full rounded-xl bg-[#060911] border border-slate-700/90 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-emerald-400"
             />
             {availableDates.length > 0 && (
               <div className="flex flex-wrap gap-1.5 pt-1">
@@ -873,7 +969,7 @@ export default function SportsbookTerminalPage() {
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold border transition ${
                         active
                           ? "bg-cyan-400 text-slate-950 border-cyan-300 font-bold"
-                          : "bg-[#070b14] text-slate-300 border-slate-800 hover:border-slate-600"
+                          : "bg-[#060911] text-slate-300 border-slate-800 hover:border-slate-600"
                       }`}
                     >
                       {dKey.slice(5)} ({count})
@@ -891,7 +987,7 @@ export default function SportsbookTerminalPage() {
             <select
               value={selectedLeague}
               onChange={(e) => setSelectedLeague(e.target.value)}
-              className="w-full rounded-xl bg-[#070b14] border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"
+              className="w-full rounded-xl bg-[#060911] border border-slate-700/90 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"
             >
               {leagues.map((lg) => (
                 <option key={lg} value={lg}>
@@ -913,7 +1009,7 @@ export default function SportsbookTerminalPage() {
                   className={`rounded-xl py-1.5 text-xs font-semibold border transition ${
                     selectedSide === s
                       ? "bg-emerald-500 text-slate-950 border-emerald-400 font-bold"
-                      : "bg-[#070b14] text-slate-300 border-slate-800 hover:border-slate-600"
+                      : "bg-[#060911] text-slate-300 border-slate-800 hover:border-slate-600"
                   }`}
                 >
                   {s}
@@ -929,7 +1025,7 @@ export default function SportsbookTerminalPage() {
             <select
               value={selectedPoint}
               onChange={(e) => setSelectedPoint(e.target.value)}
-              className="w-full rounded-xl bg-[#070b14] border border-slate-700 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-emerald-400"
+              className="w-full rounded-xl bg-[#060911] border border-slate-700/90 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-emerald-400"
             >
               {points.map((pt) => (
                 <option key={pt} value={pt}>
@@ -950,7 +1046,7 @@ export default function SportsbookTerminalPage() {
                 setMinOdds(lo);
                 setMaxOdds(hi);
               }}
-              className="w-full rounded-xl bg-[#070b14] border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"
+              className="w-full rounded-xl bg-[#060911] border border-slate-700/90 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400"
             >
               {ODDS_PRESETS.map((preset) => (
                 <option key={preset.label} value={`${preset.min}-${preset.max}`}>
@@ -966,7 +1062,7 @@ export default function SportsbookTerminalPage() {
                 value={minOdds}
                 onChange={(e) => setMinOdds(Number(e.target.value) || 1.01)}
                 placeholder="Min"
-                className="rounded-xl bg-[#070b14] border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-emerald-400"
+                className="rounded-xl bg-[#060911] border border-slate-700/90 px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-emerald-400"
               />
               <input
                 type="number"
@@ -975,7 +1071,7 @@ export default function SportsbookTerminalPage() {
                 value={maxOdds}
                 onChange={(e) => setMaxOdds(Number(e.target.value) || 100.0)}
                 placeholder="Max"
-                className="rounded-xl bg-[#070b14] border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-emerald-400"
+                className="rounded-xl bg-[#060911] border border-slate-700/90 px-2.5 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-emerald-400"
               />
             </div>
           </div>
@@ -994,9 +1090,8 @@ export default function SportsbookTerminalPage() {
           </label>
         </aside>
 
-        {/* Center board (6 cols) */}
         <section className="lg:col-span-6 space-y-3">
-          <div className="flex items-center justify-between rounded-xl bg-[#0f172a] border border-slate-800 px-4 py-2.5 text-xs flex-wrap gap-2">
+          <div className="flex items-center justify-between rounded-xl bg-[#0d1322] border border-slate-800/90 px-4 py-2.5 text-xs flex-wrap gap-2">
             <div className="font-mono tabular-nums">
               <span className="text-emerald-300 font-bold">
                 {totalMatchCount} Matches
@@ -1008,7 +1103,18 @@ export default function SportsbookTerminalPage() {
                 {searchQuery ? ` • "${searchQuery}"` : ""}
               </span>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <select
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as BoardSortMode)}
+                aria-label="Sort matches"
+                className="rounded-lg bg-[#060911] border border-slate-700 px-2.5 py-1 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-emerald-400"
+              >
+                <option value="EDGE_DESC">Sort: Edge ↓</option>
+                <option value="STEAM_ASC">Sort: Steam ↑</option>
+                <option value="KICKOFF_ASC">Sort: Kickoff</option>
+              </select>
+
               {leagueGroups.length > 0 && (
                 <button
                   type="button"
@@ -1042,31 +1148,30 @@ export default function SportsbookTerminalPage() {
           </div>
 
           {leagueGroups.length === 0 ? (
-            <div className="rounded-2xl bg-[#0f172a] border border-slate-800 p-8 text-center text-xs text-slate-400">
+            <div className="rounded-2xl bg-[#0d1322] border border-slate-800 p-8 text-center text-xs text-slate-400">
               No matching Dafabet Over/Under lines found for the active search, window, date, or filters.
             </div>
           ) : (
             <div className="space-y-2.5">
               {leagueGroups.map((group) => {
-                // Collapsed by default unless toggled open in expandedLeagues
                 const isLeagueOpen = Boolean(expandedLeagues[group.league]);
 
                 return (
                   <div
                     key={group.league}
-                    className="rounded-2xl bg-[#0f172a] border border-slate-800 overflow-hidden"
+                    className="rounded-2xl bg-[#0d1322] border border-slate-800/90 overflow-hidden"
                   >
                     <button
                       type="button"
                       onClick={() => toggleLeagueExpand(group.league)}
-                      className="w-full px-4 py-3 bg-[#131e35] hover:bg-[#172440] flex items-center justify-between text-left transition"
+                      className="w-full px-4 py-3 bg-[#131c31] hover:bg-[#18233d] flex items-center justify-between text-left transition"
                     >
                       <div className="flex items-center gap-2.5">
                         <span className="h-2 w-2 rounded-full bg-emerald-400" />
                         <span className="text-xs font-bold text-white tracking-wide">
                           {group.league}
                         </span>
-                        <span className="text-[11px] font-mono text-slate-300 bg-[#070b14] px-2.5 py-0.5 rounded-full border border-slate-700/80 tabular-nums">
+                        <span className="text-[11px] font-mono text-slate-300 bg-[#060911] px-2.5 py-0.5 rounded-full border border-slate-700/80 tabular-nums">
                           {group.matches.length}{" "}
                           {group.matches.length === 1 ? "match" : "matches"}
                         </span>
@@ -1093,7 +1198,7 @@ export default function SportsbookTerminalPage() {
                           return (
                             <div
                               key={match.match_id}
-                              className="rounded-xl bg-[#0b1220] border border-slate-800 p-3.5 hover:border-slate-700 transition"
+                              className="rounded-xl bg-[#090e1a] border border-slate-800 p-3.5 hover:border-slate-700 transition"
                             >
                               <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                                 <div className="space-y-1 min-w-0 flex-1">
@@ -1170,8 +1275,7 @@ export default function SportsbookTerminalPage() {
           )}
         </section>
 
-        {/* Right slip (3 cols) */}
-        <aside className="lg:col-span-3 rounded-2xl bg-[#0f172a] border border-slate-800 p-4 space-y-4 h-fit">
+        <aside className="lg:col-span-3 rounded-2xl bg-[#0d1322] border border-slate-800/90 p-4 space-y-4 h-fit">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300 border-b border-slate-800 pb-2.5">
             <IconTrending />
             Prediction & Drift Slip
@@ -1181,7 +1285,7 @@ export default function SportsbookTerminalPage() {
             <div className="text-xs text-slate-400">Select a line to inspect.</div>
           ) : (
             <>
-              <div className="rounded-xl bg-[#070b14] border border-slate-800 p-3.5">
+              <div className="rounded-xl bg-[#060911] border border-slate-800 p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-xs font-bold text-white">
                     {activeLine.home_team} vs {activeLine.away_team}
@@ -1233,14 +1337,16 @@ export default function SportsbookTerminalPage() {
                 )}
               </div>
 
+              <LineAnatomyBar line={activeLine} />
+
               <div className="grid grid-cols-2 gap-2 text-xs font-mono tabular-nums">
-                <div className="rounded-xl bg-[#070b14] border border-slate-800 p-2.5">
+                <div className="rounded-xl bg-[#060911] border border-slate-800 p-2.5">
                   <div className="text-[11px] font-sans text-slate-400">Pred. Win Prob.</div>
                   <div className="font-bold text-emerald-300 mt-0.5">
                     {activeLine.model_win_pct.toFixed(1)}% ({activeLine.signal_label})
                   </div>
                 </div>
-                <div className="rounded-xl bg-[#070b14] border border-slate-800 p-2.5">
+                <div className="rounded-xl bg-[#060911] border border-slate-800 p-2.5">
                   <div className="text-[11px] font-sans text-slate-400">Fair Odds / Edge</div>
                   <div
                     className={`font-bold mt-0.5 ${
@@ -1252,7 +1358,7 @@ export default function SportsbookTerminalPage() {
                     {activeLine.edge_pct.toFixed(1)}%
                   </div>
                 </div>
-                <div className="rounded-xl bg-[#070b14] border border-slate-800 p-2.5">
+                <div className="rounded-xl bg-[#060911] border border-slate-800 p-2.5">
                   <div className="text-[11px] font-sans text-slate-400">No-Vig / CLV</div>
                   <div className="font-bold text-cyan-300 mt-0.5">
                     {activeLine.no_vig_pct.toFixed(1)}% /{" "}
@@ -1260,7 +1366,7 @@ export default function SportsbookTerminalPage() {
                     {activeLine.clv_pct.toFixed(1)}%
                   </div>
                 </div>
-                <div className="rounded-xl bg-[#070b14] border border-slate-800 p-2.5">
+                <div className="rounded-xl bg-[#060911] border border-slate-800 p-2.5">
                   <div className="text-[11px] font-sans text-slate-400">Margin / Hist.</div>
                   <div className="font-bold text-slate-200 mt-0.5">
                     {activeLine.margin_pct.toFixed(1)}% /{" "}
@@ -1271,7 +1377,7 @@ export default function SportsbookTerminalPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl bg-[#070b14] border border-slate-800 p-3 space-y-2.5">
+              <div className="rounded-xl bg-[#060911] border border-slate-800 p-3 space-y-2.5">
                 <label className="block text-[11px] font-semibold text-slate-300">
                   Simulated Stake (₹)
                 </label>
@@ -1281,7 +1387,7 @@ export default function SportsbookTerminalPage() {
                   step={100}
                   value={stakeAmount}
                   onChange={(e) => setStakeAmount(Math.max(0, Number(e.target.value)))}
-                  className="w-full rounded-xl bg-[#0f172a] border border-slate-700 px-3 py-1.5 text-xs font-mono font-semibold text-white focus:outline-none focus:border-emerald-400"
+                  className="w-full rounded-xl bg-[#0d1322] border border-slate-700 px-3 py-1.5 text-xs font-mono font-semibold text-white focus:outline-none focus:border-emerald-400"
                 />
                 <div className="flex justify-between text-xs font-mono tabular-nums pt-1">
                   <span className="font-sans text-slate-400">Est. Profit</span>
@@ -1318,8 +1424,8 @@ function renderLineButton(
     : isLost
     ? "bg-rose-950/60 border-rose-500/45 hover:border-rose-400"
     : isShortening
-    ? "bg-[#0e1c2b] border-emerald-500/30 hover:border-emerald-400/60"
-    : "bg-[#0f172a] border-slate-800 hover:border-slate-600";
+    ? "bg-[#0d1b2a] border-emerald-500/30 hover:border-emerald-400/60"
+    : "bg-[#0d1322] border-slate-800 hover:border-slate-600";
 
   const oddsTone = isWon
     ? "text-emerald-400"
