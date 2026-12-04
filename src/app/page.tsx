@@ -107,6 +107,27 @@ function normalizeTeamName(name: string): string {
     .trim();
 }
 
+function teamSimilarityScore(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 100;
+  const aTokens = new Set(a.split(" ").filter((t) => t.length >= 2));
+  const bTokens = new Set(b.split(" ").filter((t) => t.length >= 2));
+  if (aTokens.size === 0 || bTokens.size === 0) return 0;
+
+  let overlap = 0;
+  for (const tok of aTokens) {
+    if (bTokens.has(tok)) overlap += 1;
+  }
+  const minLen = Math.min(aTokens.size, bTokens.size);
+  if (overlap === minLen && overlap >= 1) return 80 + overlap * 5;
+  if (overlap >= 1) return overlap * 35;
+
+  if (a.length >= 5 && b.length >= 5 && (a.includes(b) || b.includes(a))) {
+    return 65;
+  }
+  return 0;
+}
+
 function matchLiveScore(
   homeTeam: string,
   awayTeam: string,
@@ -116,20 +137,30 @@ function matchLiveScore(
   const aNorm = normalizeTeamName(awayTeam);
   if (!hNorm || !aNorm) return null;
 
+  let bestItem: LiveScoreItem | null = null;
+  let bestScore = 0;
+
   for (const s of scores) {
     const sh = normalizeTeamName(s.homeTeam);
     const sa = normalizeTeamName(s.awayTeam);
-    const direct =
-      (sh.includes(hNorm) || hNorm.includes(sh)) &&
-      (sa.includes(aNorm) || aNorm.includes(sa));
-    const swapped =
-      (sh.includes(aNorm) || aNorm.includes(sh)) &&
-      (sa.includes(hNorm) || hNorm.includes(sa));
-    if (direct || swapped) {
-      return s;
+
+    const directScore = Math.min(
+      teamSimilarityScore(hNorm, sh),
+      teamSimilarityScore(aNorm, sa)
+    );
+    const swappedScore = Math.min(
+      teamSimilarityScore(hNorm, sa),
+      teamSimilarityScore(aNorm, sh)
+    );
+    const candidateScore = Math.max(directScore, swappedScore);
+
+    if (candidateScore >= 65 && candidateScore > bestScore) {
+      bestScore = candidateScore;
+      bestItem = s;
     }
   }
-  return null;
+
+  return bestItem;
 }
 
 function matchesWindow(
