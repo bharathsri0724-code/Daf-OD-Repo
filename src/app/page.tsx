@@ -1387,7 +1387,7 @@ const latestTickMs = useMemo(() => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 justify-self-end flex-wrap">
+          <div className="flex items-center gap-1.5 justify-end flex-wrap min-w-0">
             <button
               onClick={() => setAutoSync((v) => !v)}
               className={`h-8 px-3 rounded-xl border text-xs font-mono font-semibold inline-flex items-center transition ${
