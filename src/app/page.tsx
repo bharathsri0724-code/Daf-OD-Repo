@@ -719,8 +719,8 @@ export default function SportsbookTerminalPage() {
               "match_id,sport,home_team,away_team,commence_time,bookmaker,outcome_name,point,odds,fetched_at"
             )
             .eq("bookmaker", "Dafabet")
-            .order("fetched_at", { ascending: true })
-            .limit(5000),
+            .order("fetched_at", { ascending: false })
+            .limit(8000),
           supabase
             .from("prematch_results")
             .select("match_id,home_goals,away_goals,total_goals"),
@@ -1180,6 +1180,24 @@ export default function SportsbookTerminalPage() {
   }
 
   const steamCount = filteredLines.filter((f) => f.float_move_pct <= -2.0).length;
+  const latestTickMs = useMemo(() => {
+    let maxMs = 0;
+    for (const f of allFeatures) {
+      if (!f.last_fetched_at) continue;
+      const dt = new Date(
+        /[zZ]|[+-]\d{2}:?\d{2}$/.test(f.last_fetched_at)
+          ? f.last_fetched_at
+          : `${f.last_fetched_at}Z`
+      ).getTime();
+      if (!Number.isNaN(dt) && dt > maxMs) maxMs = dt;
+    }
+    return maxMs;
+  }, [allFeatures]);
+
+  const tickAgeMinutes =
+    nowMs > 0 && latestTickMs > 0
+      ? Math.max(0, Math.floor((nowMs - latestTickMs) / 60000))
+      : null;
   const settledNonPushLines = allFeatures.filter(
     (f) => f.grade_status === "WON" || f.grade_status === "LOST"
   );
@@ -1555,6 +1573,15 @@ export default function SportsbookTerminalPage() {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {tickAgeMinutes !== null && tickAgeMinutes > 5 && (
+            <div className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-2 text-xs text-amber-950 flex items-center justify-between gap-2">
+              <span className="font-semibold">
+                Feed Warning: Latest Dafabet tick is {tickAgeMinutes}m old. Check your ingestion worker or click Sync.
+              </span>
+              <span className="font-mono text-[11px] font-bold">STALE</span>
             </div>
           )}
 
