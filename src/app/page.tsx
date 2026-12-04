@@ -1145,41 +1145,12 @@ export default function SportsbookTerminalPage() {
           </div>
 
           <div className="justify-self-center flex items-center justify-center">
-            <div className="h-12 px-3 rounded-xl bg-[#071521] border border-amber-400/70 shadow-xs flex items-center justify-center">
-              <svg
-                viewBox="0 0 96 44"
-                className="h-9 w-auto text-amber-300"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                aria-label="BB Shield Crest"
-              >
-                <path
-                  d="M48 4L52 10L58 8L56 14H40L38 8L44 10L48 4Z"
-                  fill="currentColor"
-                />
-                <path
-                  d="M34 15H62V26C62 34 48 40 48 40C48 40 34 34 34 26V15Z"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                />
-                <path
-                  d="M12 29C18 22 26 24 31 28M84 29C78 22 70 24 65 28"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-                <text
-                  x="48"
-                  y="29"
-                  textAnchor="middle"
-                  fill="currentColor"
-                  fontSize="12"
-                  fontWeight="800"
-                  letterSpacing="1"
-                >
-                  BB
-                </text>
-              </svg>
+            <div className="h-12 w-28 rounded-xl bg-[#071521] border border-amber-400/70 shadow-xs overflow-hidden flex items-center justify-center">
+              <img
+                src="/bb-logo.jpg"
+                alt="BB Crest Logo"
+                className="w-full h-full object-cover scale-125 -translate-y-1.5"
+              />
             </div>
           </div>
 
