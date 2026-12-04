@@ -66,10 +66,24 @@ function formatInr(amount: number): string {
   })}`;
 }
 
+function toDateKeys(isoString: string): string[] {
+  if (!isoString) return [];
+  const rawMatch = isoString.match(/^(\d{4}-\d{2}-\d{2})/);
+  const keys = new Set<string>();
+  if (rawMatch) keys.add(rawMatch[1]);
+
+  const normalized =
+    /[zZ]|[+-]\d{2}:?\d{2}$/.test(isoString) ? isoString : `${isoString}Z`;
+  const dt = new Date(normalized);
+  if (!Number.isNaN(dt.getTime())) {
+    keys.add(dt.toLocaleDateString("en-CA"));
+    keys.add(dt.toISOString().slice(0, 10));
+  }
+  return Array.from(keys);
+}
+
 function toLocalDateKey(isoString: string): string {
-  const dt = new Date(isoString);
-  if (Number.isNaN(dt.getTime())) return "";
-  return dt.toLocaleDateString("en-CA");
+  return toDateKeys(isoString)[0] ?? "";
 }
 
 function normalizeTeamName(name: string): string {
@@ -610,7 +624,7 @@ export default function SportsbookTerminalPage() {
         if (!hay.includes(q)) return false;
       }
       if (!matchesWindow(line, windowFilter, liveMatch)) return false;
-      if (selectedDate && toLocalDateKey(line.commence_time) !== selectedDate) {
+      if (selectedDate && !toDateKeys(line.commence_time).includes(selectedDate)) {
         return false;
       }
       if (activeTab === "SETTLED" && line.grade_status === "PENDING") return false;
