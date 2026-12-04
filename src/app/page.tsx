@@ -1095,6 +1095,10 @@ const latestTickMs = useMemo(() => {
   const canvasBg =
     "min-h-screen bg-[#e4e7ec] text-neutral-900 flex flex-col selection:bg-neutral-800/15 selection:text-neutral-950";
 
+  const liveFeatures = useMemo<LiveLineFeature[]>(() => {
+    return buildLiveLineFeatures(liveTicks);
+  }, [liveTicks]);
+
   if (!authReady) {
     return (
       <div className={`${canvasBg} items-center justify-center`}>
