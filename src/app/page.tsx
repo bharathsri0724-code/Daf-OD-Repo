@@ -1400,7 +1400,7 @@ const latestTickMs = useMemo(() => {
             <button
               type="button"
               onClick={() => void downloadOddsHistoryCsv()}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-neutral-50 text-neutral-800 border border-[#cbd5e1] shadow-2xs"
+              className="h-8 inline-flex items-center whitespace-nowrap shrink-0 px-3 rounded-xl text-xs font-bold bg-white hover:bg-neutral-50 text-neutral-800 border border-[#cbd5e1] shadow-2xs cursor-pointer"
               title="Download full Dafabet odds history CSV"
             >
               Odds CSV
@@ -1408,7 +1408,7 @@ const latestTickMs = useMemo(() => {
             <button
               type="button"
               onClick={() => void downloadSettledResultsCsv()}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-neutral-50 text-emerald-900 border border-emerald-300 shadow-2xs"
+              className="h-8 inline-flex items-center whitespace-nowrap shrink-0 px-3 rounded-xl text-xs font-bold bg-white hover:bg-neutral-50 text-emerald-900 border border-emerald-300 shadow-2xs cursor-pointer"
               title="Download graded match results & line outcomes CSV"
             >
               Results CSV
