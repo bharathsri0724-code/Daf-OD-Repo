@@ -1,5 +1,6 @@
 ﻿"use client";
 import { TerminalErrorBoundary } from "@/components/ErrorBoundary";
+import { buildLiveLineFeatures, type LiveLineFeature, type LiveRawTick } from "@/lib/liveAnalytics";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
@@ -624,6 +625,7 @@ export default function SportsbookTerminalPage() {
   const [ticks, setTicks] = useState<RawTick[]>([]);
   const [results, setResults] = useState<RawResult[]>([]);
   const [gradedOutcomes, setGradedOutcomes] = useState<RawGradedOutcome[]>([]);
+  const [liveTicks, setLiveTicks] = useState<LiveRawTick[]>([]);
   const [liveScores, setLiveScores] = useState<LiveScoreItem[]>([]);
   const [expandedLeagues, setExpandedLeagues] = useState<Record<string, boolean>>({});
   const [expandedMatchIds, setExpandedMatchIds] = useState<Record<string, boolean>>({});
