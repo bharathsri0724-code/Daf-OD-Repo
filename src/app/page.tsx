@@ -491,7 +491,7 @@ export default function SportsbookTerminalPage() {
   }, [allFeatures, filteredLines, selectedLineKey]);
 
   const canvasBg =
-    "min-h-screen bg-[radial-gradient(ellipse_at_top_left,_#bae6fd_0%,_#e2e8f0_52%,_#c7d2fe_100%)] text-slate-900 flex flex-col";
+    "min-h-screen bg-gradient-to-br from-sky-200/80 via-slate-200 to-indigo-200/80 text-slate-900 flex flex-col";
 
   if (!authReady) {
     return (
@@ -606,7 +606,7 @@ export default function SportsbookTerminalPage() {
 
   return (
     <div className={canvasBg}>
-      <header className="border-b border-slate-300/90 bg-slate-50/95 backdrop-blur px-5 py-3 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+      <header className="border-b border-slate-300 bg-slate-100/95 backdrop-blur px-5 py-3 flex flex-wrap items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3">
           <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-sky-500 via-teal-400 to-violet-500 p-[1.5px] shadow-sm">
             <div className="h-full w-full rounded-[10px] bg-white flex items-center justify-center text-sky-700 font-extrabold text-xs">
@@ -932,7 +932,7 @@ export default function SportsbookTerminalPage() {
               return (
                 <div
                   key={match.match_id}
-                  className="rounded-2xl bg-slate-50/90 border border-slate-300/90 p-4 hover:border-sky-400 shadow-sm transition"
+                  className="rounded-2xl bg-slate-100/90 border border-slate-300 p-4 hover:border-sky-500/70 shadow-xs transition"
                 >
                   <div className="flex items-start justify-between gap-2 mb-3">
                     <div>
@@ -980,7 +980,7 @@ export default function SportsbookTerminalPage() {
                         ? "bg-rose-50/90 border-rose-300 hover:border-rose-400"
                         : isShortening
                         ? "bg-teal-50/60 border-teal-200 hover:border-teal-400"
-                        : "bg-white/95 border-slate-300 hover:border-sky-400";
+                        : "bg-white border-slate-300 hover:border-sky-500/70";
 
                       const oddsTone = isWon
                         ? "text-emerald-700"
@@ -1059,7 +1059,7 @@ export default function SportsbookTerminalPage() {
           )}
         </section>
 
-        <aside className="lg:col-span-3 rounded-2xl bg-slate-50/95 border border-slate-300/90 p-4 space-y-4 h-fit shadow-sm">
+        <aside className="lg:col-span-3 rounded-2xl bg-slate-100/95 border border-slate-300 p-4 space-y-4 h-fit shadow-xs">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-700">
             <IconTrending />
             Prediction & Drift Slip
