@@ -615,7 +615,7 @@ export default function SportsbookTerminalPage() {
           </div>
           <div>
             <div className="text-sm font-extrabold tracking-wide bg-gradient-to-r from-sky-700 via-teal-600 to-violet-600 bg-clip-text text-transparent">
-              OVRLINE QUANT TERMINAL
+              DREAM QUANTAM TERMINAL
             </div>
             <div className="text-[11px] text-slate-600">
               Dafabet Day-Wise Matches, Results & Odds •{" "}
