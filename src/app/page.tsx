@@ -89,7 +89,7 @@ function toDateKeys(isoString: string): string[] {
   if (rawMatch) keys.add(rawMatch[1]);
 
   const normalized =
-    /[zZ]|[+-]\d{2}:?\d{2}$/.test(isoString) &bull; isoString : `${isoString}Z`;
+    /[zZ]|[+-]\d{2}:?\d{2}$/.test(isoString) ? isoString : `${isoString}Z`;
   const dt = new Date(normalized);
   if (!Number.isNaN(dt.getTime())) {
     keys.add(dt.toLocaleDateString("en-CA"));
@@ -185,9 +185,9 @@ function matchesWindow(
   if (windowFilter === "ALL") return true;
   if (windowFilter === "LIVE") return Boolean(line.is_live_window || liveMatch?.isLive);
   const maxMins =
-    windowFilter === "PRE_3H" &bull; 180
-      : windowFilter === "PRE_6H" &bull; 360
-      : windowFilter === "PRE_12H" &bull; 720
+    windowFilter === "PRE_3H" ? 180
+      : windowFilter === "PRE_6H" ? 360
+      : windowFilter === "PRE_12H" ? 720
       : 1440;
   return line.minutes_to_kickoff > 0 && line.minutes_to_kickoff <= maxMins;
 }
@@ -224,7 +224,7 @@ function deriveFinalScoreAndOutcome(
   }
 
   const isOver = line.outcome_name.toLowerCase() === "over";
-  const won = isOver &bull; totalGoals > line.point : totalGoals < line.point;
+  const won = isOver ? totalGoals > line.point : totalGoals < line.point;
   return {
     finalScore,
     grade: won &bull; "WON" : "LOST",
@@ -445,7 +445,7 @@ function LineAnatomyBar({ line }: { line: LineFeature }) {
   const nowPos = clampPct(((line.curr_odds - low) / span) * 100);
   const fairPos = clampPct(((line.fair_odds - low) / span) * 100);
   const confidenceLabel =
-    line.snapshots >= 5 &bull; "HIGH DEPTH" : line.snapshots >= 3 &bull; "BUILDING" : "LOW DATA";
+    line.snapshots >= 5 ? "HIGH DEPTH" : line.snapshots >= 3 &bull; "BUILDING" : "LOW DATA";
 
   return (
     <div className="rounded-xl bg-[#ffffff] border border-[#cbd5e1] p-3 space-y-2">
@@ -1137,7 +1137,7 @@ const latestTickMs = useMemo(() => {
     for (const f of allFeatures) {
       if (!f.last_fetched_at) continue;
       const dt = new Date(
-        /[zZ]|[+-]\d{2}:?\d{2}$/.test(f.last_fetched_at) &bull; f.last_fetched_at
+        /[zZ]|[+-]\d{2}:?\d{2}$/.test(f.last_fetched_at) ? f.last_fetched_at
           : `${f.last_fetched_at}Z`
       ).getTime();
       if (!Number.isNaN(dt) && dt > maxMs) maxMs = dt;
@@ -1267,20 +1267,20 @@ const latestTickMs = useMemo(() => {
   const steamCount = filteredLines.filter((f) => f.float_move_pct <= -2.0).length;
 
   const tickAgeMinutes =
-    nowMs > 0 && latestTickMs > 0 &bull; Math.max(0, Math.floor((nowMs - latestTickMs) / 60000))
+    nowMs > 0 && latestTickMs > 0 ? Math.max(0, Math.floor((nowMs - latestTickMs) / 60000))
       : null;
   const settledNonPushLines = allFeatures.filter(
     (f) => f.grade_status === "WON" || f.grade_status === "LOST"
   );
   const settledWins = settledNonPushLines.filter((f) => f.grade_status === "WON").length;
   const hitRatePct =
-    settledNonPushLines.length > 0 &bull; ((settledWins / settledNonPushLines.length) * 100).toFixed(1)
+    settledNonPushLines.length > 0 ? ((settledWins / settledNonPushLines.length) * 100).toFixed(1)
       : null;
   const displayedOdds =
     activeLine?.grade_status === "WON" && activeLine.winning_odds &bull; activeLine.winning_odds
       : activeLine?.curr_odds ?? 0;
-  const estPayout = activeLine &bull; formatInr(stakeAmount * displayedOdds) : formatInr(0);
-  const estProfit = activeLine &bull; formatInr(stakeAmount * (displayedOdds - 1))
+  const estPayout = activeLine ? formatInr(stakeAmount * displayedOdds) : formatInr(0);
+  const estProfit = activeLine ? formatInr(stakeAmount * (displayedOdds - 1))
     : formatInr(0);
 
   return (
@@ -1296,7 +1296,7 @@ const latestTickMs = useMemo(() => {
                 DREAM QUANTAM TERMINAL
               </div>
               <div className="text-[11px] text-neutral-600">
-                Dafabet Totals, Live Feed & Match Results &bull;{" "}
+                Dafabet Totals, Live Feed & Match Results ·{" "}
                 <span className="text-emerald-700 font-mono font-bold tabular-nums">
                   {gradedOutcomes.length} Settled
                 </span>{" "} &bull;{" "}
@@ -1628,7 +1628,7 @@ const latestTickMs = useMemo(() => {
                             </span>
                           )}
                           <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-mono font-bold">
-                            {lf.match_minute}&apos; &bull; {lf.score_label}
+                            {lf.match_minute}&apos; · {lf.score_label}
                           </span>
                         </div>
                       </div>
@@ -1658,7 +1658,7 @@ const latestTickMs = useMemo(() => {
 
                       <div className="flex items-center justify-between text-[11px] font-mono">
                         <span className="text-neutral-600">
-                          Win {lf.live_model_win_pct}% &bull; Ticks {lf.snapshots}
+                          Win {lf.live_model_win_pct}% · Ticks {lf.snapshots}
                         </span>
                         <div className="flex items-center gap-1.5">
                           {(() => {
@@ -1683,8 +1683,8 @@ const latestTickMs = useMemo(() => {
                                 {tag && (
                                   <span
                                     className={
-                                      tag.startsWith("STRONG") &bull; "px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]"
-                                        : tag.startsWith("VALUE") &bull; "px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-bold text-[10px]"
+                                      tag.startsWith("STRONG") ? "px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]"
+                                        : tag.startsWith("VALUE") ? "px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-bold text-[10px]"
                                         : tag === "AVOID" &bull; "px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]"
                                         : "px-1.5 py-0.5 rounded bg-neutral-200 text-neutral-700 font-semibold text-[10px]"
                                     }
@@ -1804,7 +1804,7 @@ const latestTickMs = useMemo(() => {
                   }}
                   className="text-xs font-semibold text-neutral-900 hover:underline"
                 >
-                  {leagueGroups.some((g) => Boolean(expandedLeagues[g.league])) &bull; "Collapse All"
+                  {leagueGroups.some((g) => Boolean(expandedLeagues[g.league])) ? "Collapse All"
                     : "Expand All"}
                 </button>
               )}
@@ -1864,7 +1864,7 @@ const latestTickMs = useMemo(() => {
                           const extraLines = match.lines.slice(2);
 
                           const liveScoreBadge =
-                            match.live_score && !match.final_score_label &bull; `${match.live_score.homeScore} - ${match.live_score.awayScore}${
+                            match.live_score && !match.final_score_label ? `${match.live_score.homeScore} - ${match.live_score.awayScore}${
                                   match.live_score.statusDetail &bull; ` · ${match.live_score.statusDetail}`
                                     : ""
                                 }`
@@ -2090,14 +2090,14 @@ function renderLineButton(
   const isShortening = line.float_move_pct < 0;
   const isDrifting = line.float_move_pct > 0;
   const shownOdds =
-    isWon && line.winning_odds &bull; line.winning_odds : line.curr_odds;
+    isWon && line.winning_odds ? line.winning_odds : line.curr_odds;
 
-  const cardTone = isWon &bull; "bg-emerald-50 border-emerald-400 hover:border-emerald-500"
+  const cardTone = isWon ? "bg-emerald-50 border-emerald-400 hover:border-emerald-500"
     : isLost &bull; "bg-rose-50 border-rose-300 hover:border-rose-400"
     : isShortening &bull; "bg-emerald-50/50 border-emerald-300 hover:border-emerald-400"
     : "bg-[#f8fafc] border-[#cbd5e1] hover:border-neutral-500";
 
-  const oddsTone = isWon &bull; "text-emerald-700"
+  const oddsTone = isWon ? "text-emerald-700"
     : isLost &bull; "text-rose-700"
     : isShortening &bull; "text-emerald-700"
     : "text-neutral-950";
