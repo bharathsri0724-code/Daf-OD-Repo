@@ -1901,12 +1901,12 @@ const latestTickMs = useMemo(() => {
                   12H & 24H Pattern Predictions ({patternAlerts.length})
                 </span>
                 <span className="text-[11px] font-mono bg-emerald-100 text-emerald-900 border border-emerald-300 px-2 py-0.5 rounded-full">
-                  All Odds Stored ? Result-Matched Win Ratios
+                  All Odds Stored • Result-Matched Win Ratios
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <label htmlFor="pattern-stake-inr" className="text-[11px] font-semibold text-neutral-700">
-                  Stake (?)
+                  Stake (₹)
                 </label>
                 <input
                   id="pattern-stake-inr"
@@ -1955,7 +1955,7 @@ const latestTickMs = useMemo(() => {
                         Acca: {acca.combinedOdds > 0 ? `${acca.combinedOdds.toFixed(2)}x` : "?"}
                       </div>
                       <div className="text-[11px] text-neutral-700">
-                        Est. ?{Math.round(patternStakeInr * acca.combinedOdds).toLocaleString("en-IN")} ({acca.jointWinRatioPct}%)
+                        Est. ₹{Math.round(patternStakeInr * acca.combinedOdds).toLocaleString("en-IN")} ({acca.jointWinRatioPct}%)
                       </div>
                     </div>
                   </div>
