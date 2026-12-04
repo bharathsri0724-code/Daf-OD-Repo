@@ -1537,6 +1537,91 @@ const latestTickMs = useMemo(() => {
 
         <section className="lg:col-span-6 space-y-3">
           {activeTab === "LIVE_FEED" && (
+            <div className="mb-4 rounded-2xl bg-white border border-[#cbd5e1] p-4 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <h2 className="text-sm font-extrabold text-neutral-900">
+                    In-Play Live Totals Tracker ({liveFeatures.length} lines)
+                  </h2>
+                </div>
+                <span className="text-[11px] font-mono text-neutral-500">
+                  Remaining-Time Poisson + Volatility Guard
+                </span>
+              </div>
+
+              {liveFeatures.length === 0 ? (
+                <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-3 text-xs text-neutral-600">
+                  No live in-play ticks in <code className="font-mono">live_totals_ticks</code> yet. Start <code className="font-mono">python live_dafabet_collector.py</code> during live matches to stream real-time ticks.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {liveFeatures.slice(0, 24).map((lf) => (
+                    <div
+                      key={lf.key}
+                      className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-3 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-semibold text-neutral-600 truncate">
+                          {lf.league}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {lf.volatility_flag !== "NORMAL" && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-[10px]">
+                              {lf.volatility_flag}
+                            </span>
+                          )}
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-mono font-bold">
+                            {lf.match_minute}&apos; ? {lf.score_label}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="text-xs font-extrabold text-neutral-900 truncate">
+                        {lf.home_team} vs {lf.away_team}
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs pt-1 border-t border-[#e2e8f0]">
+                        <div>
+                          <span className="font-bold text-neutral-800">
+                            {lf.outcome_name} {lf.point}
+                          </span>
+                          {lf.outcome_name === "Over" && (
+                            <span className="ml-1.5 text-[11px] text-neutral-500">
+                              (Need {lf.goals_needed_to_win}g)
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-mono font-extrabold text-neutral-900">
+                          {lf.curr_odds.toFixed(2)}{" "}
+                          <span className="text-[11px] font-normal text-neutral-500">
+                            (Fair {lf.fair_odds.toFixed(2)})
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px] font-mono">
+                        <span className="text-neutral-600">
+                          Win {lf.live_model_win_pct}% ? Ticks {lf.snapshots}
+                        </span>
+                        <span
+                          className={
+                            lf.edge_pct > 0
+                              ? "font-bold text-emerald-700"
+                              : "font-semibold text-neutral-500"
+                          }
+                        >
+                          Edge {lf.edge_pct > 0 ? `+${lf.edge_pct}%` : `${lf.edge_pct}%`}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "LIVE_FEED" && (
             <div className="rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-4 space-y-2.5 shadow-2xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-rose-800">
