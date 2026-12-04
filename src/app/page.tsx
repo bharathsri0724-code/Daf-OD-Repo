@@ -491,7 +491,7 @@ export default function SportsbookTerminalPage() {
   }, [allFeatures, filteredLines, selectedLineKey]);
 
   const canvasBg =
-    "min-h-screen bg-[radial-gradient(ellipse_at_top_left,_#e0f2fe_0%,_#f8fafc_48%,_#eef2ff_100%)] text-slate-900 flex flex-col";
+    "min-h-screen bg-[radial-gradient(ellipse_at_top_left,_#bae6fd_0%,_#e2e8f0_52%,_#c7d2fe_100%)] text-slate-900 flex flex-col";
 
   if (!authReady) {
     return (
@@ -541,7 +541,7 @@ export default function SportsbookTerminalPage() {
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value)}
                   placeholder="123456"
-                  className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm tracking-widest text-slate-900 focus:outline-none focus:border-sky-500"
+                  className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-2.5 text-sm tracking-widest text-slate-900 focus:outline-none focus:border-sky-500"
                 />
               </div>
               <button
@@ -564,7 +564,7 @@ export default function SportsbookTerminalPage() {
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-sky-500"
+                  className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-sky-500"
                 />
               </div>
               <div>
@@ -577,7 +577,7 @@ export default function SportsbookTerminalPage() {
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-sky-500"
+                  className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-sky-500"
                 />
               </div>
               <button
@@ -606,7 +606,7 @@ export default function SportsbookTerminalPage() {
 
   return (
     <div className={canvasBg}>
-      <header className="border-b border-slate-200/90 bg-white/90 backdrop-blur px-5 py-3 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+      <header className="border-b border-slate-300/90 bg-slate-50/95 backdrop-blur px-5 py-3 flex flex-wrap items-center justify-between gap-4 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-sky-500 via-teal-400 to-violet-500 p-[1.5px] shadow-sm">
             <div className="h-full w-full rounded-[10px] bg-white flex items-center justify-center text-sky-700 font-extrabold text-xs">
@@ -686,7 +686,7 @@ export default function SportsbookTerminalPage() {
       </header>
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1600px] w-full mx-auto">
-        <aside className="lg:col-span-3 rounded-2xl bg-white border border-slate-200/90 p-4 space-y-5 h-fit shadow-sm">
+        <aside className="lg:col-span-3 rounded-2xl bg-slate-50/95 border border-slate-300/90 p-4 space-y-5 h-fit shadow-sm">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-violet-700">
               <IconFilter />
@@ -716,7 +716,7 @@ export default function SportsbookTerminalPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="e.g. Arsenal, J-League, 2.5..."
-              className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
+              className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             />
           </div>
 
@@ -753,7 +753,7 @@ export default function SportsbookTerminalPage() {
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
+              className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             />
             {availableDates.length > 0 && (
               <div className="flex flex-wrap gap-1.5 pt-1">
@@ -785,7 +785,7 @@ export default function SportsbookTerminalPage() {
             <select
               value={selectedLeague}
               onChange={(e) => setSelectedLeague(e.target.value)}
-              className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
+              className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             >
               {leagues.map((lg) => (
                 <option key={lg} value={lg}>
@@ -823,7 +823,7 @@ export default function SportsbookTerminalPage() {
             <select
               value={selectedPoint}
               onChange={(e) => setSelectedPoint(e.target.value)}
-              className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
+              className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             >
               {points.map((pt) => (
                 <option key={pt} value={pt}>
@@ -844,7 +844,7 @@ export default function SportsbookTerminalPage() {
                 setMinOdds(lo);
                 setMaxOdds(hi);
               }}
-              className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
+              className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             >
               {ODDS_PRESETS.map((preset) => (
                 <option key={preset.label} value={`${preset.min}-${preset.max}`}>
@@ -932,7 +932,7 @@ export default function SportsbookTerminalPage() {
               return (
                 <div
                   key={match.match_id}
-                  className="rounded-2xl bg-white border border-slate-200/90 p-4 hover:border-sky-300 shadow-sm transition"
+                  className="rounded-2xl bg-slate-50/90 border border-slate-300/90 p-4 hover:border-sky-400 shadow-sm transition"
                 >
                   <div className="flex items-start justify-between gap-2 mb-3">
                     <div>
@@ -980,7 +980,7 @@ export default function SportsbookTerminalPage() {
                         ? "bg-rose-50/90 border-rose-300 hover:border-rose-400"
                         : isShortening
                         ? "bg-teal-50/60 border-teal-200 hover:border-teal-400"
-                        : "bg-slate-50/90 border-slate-200 hover:border-sky-300";
+                        : "bg-white/95 border-slate-300 hover:border-sky-400";
 
                       const oddsTone = isWon
                         ? "text-emerald-700"
@@ -1059,7 +1059,7 @@ export default function SportsbookTerminalPage() {
           )}
         </section>
 
-        <aside className="lg:col-span-3 rounded-2xl bg-white border border-slate-200/90 p-4 space-y-4 h-fit shadow-sm">
+        <aside className="lg:col-span-3 rounded-2xl bg-slate-50/95 border border-slate-300/90 p-4 space-y-4 h-fit shadow-sm">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-700">
             <IconTrending />
             Prediction & Drift Slip
@@ -1069,7 +1069,7 @@ export default function SportsbookTerminalPage() {
             <div className="text-xs text-slate-600">Select a line to inspect.</div>
           ) : (
             <>
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+              <div className="rounded-xl bg-white border border-slate-300 p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-xs font-bold text-slate-900">
                     {activeLine.home_team} vs {activeLine.away_team}
@@ -1128,7 +1128,7 @@ export default function SportsbookTerminalPage() {
                     {activeLine.model_win_pct.toFixed(1)}% ({activeLine.signal_label})
                   </div>
                 </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
+                <div className="rounded-xl bg-white border border-slate-300 p-2.5">
                   <div className="text-[11px] text-slate-600">Fair Odds / Edge</div>
                   <div
                     className={`font-extrabold mt-0.5 ${
@@ -1140,7 +1140,7 @@ export default function SportsbookTerminalPage() {
                     {activeLine.edge_pct.toFixed(1)}%
                   </div>
                 </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
+                <div className="rounded-xl bg-white border border-slate-300 p-2.5">
                   <div className="text-[11px] text-slate-600">No-Vig / CLV</div>
                   <div className="font-extrabold text-sky-800 mt-0.5">
                     {activeLine.no_vig_pct.toFixed(1)}% /{" "}
