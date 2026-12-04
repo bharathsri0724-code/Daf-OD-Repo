@@ -1,4 +1,5 @@
 ﻿"use client";
+import { TerminalErrorBoundary } from "@/components/ErrorBoundary";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
@@ -1940,6 +1941,7 @@ function renderLineButton(
     : "text-neutral-950";
 
   return (
+    <TerminalErrorBoundary>
     <button
       key={line.key}
       type="button"
@@ -1998,6 +2000,7 @@ function renderLineButton(
         </div>
       </div>
     </button>
+    </TerminalErrorBoundary>
   );
 }
 
