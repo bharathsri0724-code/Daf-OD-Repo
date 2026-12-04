@@ -1,0 +1,208 @@
+﻿import json
+import os
+import smtplib
+from datetime import datetime, timezone
+from email.message import EmailMessage
+from typing import Any
+
+import requests
+from dotenv import load_dotenv
+from supabase import create_client
+
+load_dotenv()
+
+SUPABASE_URL = os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL")
+SUPABASE_KEY = (
+    os.getenv("SUPABASE_SERVICE_ROLE_KEY")
+    or os.getenv("SUPABASE_KEY")
+    or os.getenv("NEXT_PUBLIC_SUPABASE_ANON_KEY")
+)
+
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+
+ALERT_EMAIL_TO = os.getenv("ALERT_EMAIL_TO", "").strip()
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER", "").strip()
+SMTP_PASS = os.getenv("SMTP_PASS", "").strip()
+
+MIN_SETTLED = 2
+MIN_WIN_RATIO_PCT = 55.0
+DEFAULT_STAKE_INR = 1000
+
+
+def sig_key(outcome_name: str, point: float, odds: float) -> str:
+    side = "Under" if str(outcome_name).strip().lower() == "under" else "Over"
+    return f"{side}|{float(point):.2f}|{float(odds):.2f}"
+
+
+def send_telegram(text: str) -> bool:
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
+        return False
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    resp = requests.post(
+        url,
+        json={"chat_id": TELEGRAM_CHAT_ID, "text": text, "parse_mode": "HTML"},
+        timeout=20,
+    )
+    return resp.ok
+
+
+def send_email(subject: str, body: str) -> bool:
+    if not (ALERT_EMAIL_TO and SMTP_USER and SMTP_PASS):
+        return False
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = SMTP_USER
+    msg["To"] = ALERT_EMAIL_TO
+    msg.set_content(body)
+    with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=20) as server:
+        server.starttls()
+        server.login(SMTP_USER, SMTP_PASS)
+        server.send_message(msg)
+    return True
+
+
+def main() -> int:
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        print("Missing Supabase credentials; skipping notifications.")
+        return 0
+
+    sb = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+    # 1. Build winning signature stats from graded match results
+    settled_res = (
+        sb.table("graded_line_outcomes")
+        .select("outcome_name,point,closing_odds,winning_odds,grade_status")
+        .in_("grade_status", ["WON", "LOST"])
+        .limit(5000)
+        .execute()
+    )
+    tally: dict[str, dict[str, Any]] = {}
+    for row in settled_res.data or []:
+        odds = float(row.get("closing_odds") or row.get("winning_odds") or 0)
+        point = row.get("point")
+        if odds <= 1.0 or point is None:
+            continue
+        key = sig_key(row.get("outcome_name", "Over"), float(point), odds)
+        bucket = tally.setdefault(key, {"wins": 0, "losses": 0})
+        if str(row.get("grade_status")).upper() == "WON":
+            bucket["wins"] += 1
+        else:
+            bucket["losses"] += 1
+
+    winning_sigs: dict[str, dict[str, float]] = {}
+    for key, b in tally.items():
+        total = b["wins"] + b["losses"]
+        if total < MIN_SETTLED:
+            continue
+        win_pct = round(100.0 * b["wins"] / total, 1)
+        if win_pct >= MIN_WIN_RATIO_PCT:
+            winning_sigs[key] = {
+                "wins": b["wins"],
+                "losses": b["losses"],
+                "total": total,
+                "win_pct": win_pct,
+            }
+
+    if not winning_sigs:
+        print("No historical signatures meet threshold yet.")
+        return 0
+
+    # 2. Fetch upcoming 24H prematch odds and match against winning signatures
+    now = datetime.now(timezone.utc)
+    upcoming_res = (
+        sb.table("prematch_totals")
+        .select("match_id,home_team,away_team,commence_time,outcome_name,point,odds")
+        .gte("commence_time", now.isoformat())
+        .limit(3000)
+        .execute()
+    )
+
+    # Track already-notified keys so alerts fire once per (match_id, signature)
+    already_sent: set[str] = set()
+    try:
+        sent_res = sb.table("sent_prediction_alerts").select("alert_key").limit(5000).execute()
+        already_sent = {r["alert_key"] for r in (sent_res.data or []) if r.get("alert_key")}
+    except Exception:
+        pass
+
+    fresh_12h = []
+    fresh_24h = []
+    new_alert_rows = []
+
+    for row in upcoming_res.data or []:
+        ct_raw = row.get("commence_time")
+        point = row.get("point")
+        odds = float(row.get("odds") or 0)
+        if not ct_raw or point is None or odds <= 1.0:
+            continue
+        ct = datetime.fromisoformat(str(ct_raw).replace("Z", "+00:00"))
+        hours_out = (ct - now).total_seconds() / 3600.0
+        if hours_out <= 0 or hours_out > 24:
+            continue
+
+        key = sig_key(row.get("outcome_name", "Over"), float(point), odds)
+        stat = winning_sigs.get(key)
+        if not stat:
+            continue
+
+        alert_key = f"{row.get('match_id')}|{key}"
+        if alert_key in already_sent:
+            continue
+
+        item = {
+            "alert_key": alert_key,
+            "match": f"{row.get('home_team')} vs {row.get('away_team')}",
+            "pick": f"{row.get('outcome_name')} {point} @ {odds:.2f}",
+            "hours": round(hours_out, 1),
+            "win_pct": stat["win_pct"],
+            "record": f"{int(stat['wins'])}W-{int(stat['losses'])}L",
+            "odds": odds,
+        }
+        if hours_out <= 12:
+            fresh_12h.append(item)
+        else:
+            fresh_24h.append(item)
+        new_alert_rows.append({"alert_key": alert_key, "payload": json.dumps(item)})
+
+    if not new_alert_rows:
+        print("No new 12H/24H pattern alerts to dispatch.")
+        return 0
+
+    lines = ["<b>DREAM QUANTAM • 12H &amp; 24H Pattern Alerts</b>"]
+    if fresh_12h:
+        lines.append("\n<b>Next 12 Hours Selection:</b>")
+        for x in fresh_12h[:8]:
+            lines.append(f"• {x['match']} — <b>{x['pick']}</b> ({x['win_pct']}% | {x['record']} | {x['hours']}h)")
+    if fresh_24h:
+        lines.append("\n<b>12H–24H Selection:</b>")
+        for x in fresh_24h[:8]:
+            lines.append(f"• {x['match']} — <b>{x['pick']}</b> ({x['win_pct']}% | {x['record']} | {x['hours']}h)")
+
+    top_legs = (fresh_12h + fresh_24h)[:3]
+    if len(top_legs) >= 2:
+        acca_odds = 1.0
+        for leg in top_legs:
+            acca_odds *= leg["odds"]
+        est_inr = round(DEFAULT_STAKE_INR * acca_odds)
+        lines.append(f"\n<b>Top {len(top_legs)}-Leg Acca:</b> {acca_odds:.2f}x (₹{DEFAULT_STAKE_INR:,} → <b>₹{est_inr:,}</b>)")
+
+    tg_msg = "\n".join(lines)
+    plain_msg = tg_msg.replace("<b>", "").replace("</b>", "").replace("&amp;", "&")
+
+    tg_ok = send_telegram(tg_msg)
+    mail_ok = send_email("Dream Quantam: New 12H/24H Odds Pattern Signals", plain_msg)
+    print(f"Dispatched {len(new_alert_rows)} new alerts (Telegram={tg_ok}, Email={mail_ok}).")
+
+    try:
+        sb.table("sent_prediction_alerts").upsert(new_alert_rows, on_conflict="alert_key").execute()
+    except Exception as exc:
+        print(f"Note: create sent_prediction_alerts table in Supabase to persist dedupe ({exc}).")
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

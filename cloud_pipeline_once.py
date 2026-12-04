@@ -20,7 +20,8 @@ def run_step(script_name: str) -> int:
 def main() -> int:
     c_code = run_step("dafabet_auto_runner.py")
     g_code = run_step("dafabet_grader.py")
-    return 0 if (c_code == 0 and g_code == 0) else 1
+    n_code = run_step("notify_predictions.py")
+    return 0 if (c_code == 0 and g_code == 0 and n_code == 0) else 1
 
 
 if __name__ == "__main__":
