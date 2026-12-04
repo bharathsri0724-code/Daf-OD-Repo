@@ -1824,7 +1824,7 @@ const latestTickMs = useMemo(() => {
             </div>
           </div>
 
-          {leagueGroups.length === 0 && (
+          {leagueGroups.length === 0 ? (
             <div className="rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-8 text-center text-xs text-neutral-600 shadow-2xs">
               No matching Dafabet Over/Under matches found for the active tab, window, date, or filters.
             </div>
@@ -1955,7 +1955,7 @@ const latestTickMs = useMemo(() => {
             Prediction & Drift Slip
           </div>
 
-          {!activeLine && (
+          {!activeLine ? (
             <div className="text-xs text-neutral-600">Select a line to inspect.</div>
           ) : (
             <>
