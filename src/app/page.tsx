@@ -649,7 +649,7 @@ export default function SportsbookTerminalPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [windowFilter, setWindowFilter] = useState<WindowFilter>("ALL");
-  const [patternHours, setPatternHours] = useState<12 | 24>(24);
+  const [patternHours, setPatternHours] = useState<12 | 24>(12);
   const [patternStakeInr, setPatternStakeInr] = useState<number>(500);
   const notifiedPatternIdsRef = useRef<Set<string>>(new Set());
   const [selectedDate, setSelectedDate] = useState<string>("");
@@ -1943,7 +1943,7 @@ const latestTickMs = useMemo(() => {
 
             {patternAlerts.length === 0 ? (
               <div className="text-xs text-neutral-600">
-                No upcoming {patternHours}h pre-match lines match a historical winning odds signature yet (minimum 3 settled outcomes and 58% win ratio).
+                All match odds are stored in prematch_totals; predictions appear here once matches enter the next {patternHours}h window and match a winning odds signature (min 3 settled, 58%+ win ratio).
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
