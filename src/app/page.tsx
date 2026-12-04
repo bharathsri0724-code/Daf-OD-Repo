@@ -1,4 +1,5 @@
-﻿"use client";
+"use client";
+import { downloadOddsHistoryCsv, downloadSettledResultsCsv } from "@/lib/exportCsv";
 import { TerminalErrorBoundary } from "@/components/ErrorBoundary";
 import { buildLiveLineFeatures, type LiveLineFeature, type LiveRawTick } from "@/lib/liveAnalytics";
 
@@ -1395,6 +1396,22 @@ const latestTickMs = useMemo(() => {
               }`}
             >
               60s Sync: {autoSync ? "ON" : "OFF"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void downloadOddsHistoryCsv()}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-neutral-50 text-neutral-800 border border-[#cbd5e1] shadow-2xs"
+              title="Download full Dafabet odds history CSV"
+            >
+              Odds CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => void downloadSettledResultsCsv()}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-neutral-50 text-emerald-900 border border-emerald-300 shadow-2xs"
+              title="Download graded match results & line outcomes CSV"
+            >
+              Results CSV
             </button>
             <button
               onClick={fetchMarketData}
