@@ -727,30 +727,51 @@ export default function SportsbookTerminalPage() {
   async function fetchMarketData() {
     setLoadingData(true);
     try {
-      const [{ data: tickRows }, { data: resultRows }, { data: gradedRows }] =
-        await Promise.all([
-          supabase
-            .from("prematch_totals")
-            .select(
-              "match_id,sport,home_team,away_team,commence_time,bookmaker,outcome_name,point,odds,fetched_at"
-            )
-            .eq("bookmaker", "Dafabet")
-            .order("fetched_at", { ascending: false })
-            .limit(8000),
-          supabase
-            .from("prematch_results")
-            .select("match_id,home_goals,away_goals,total_goals"),
-          supabase
-            .from("graded_line_outcomes")
-            .select(
-              "match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds"
-            )
-            .limit(2000),
-        ]);
+      const [
+        { data: tickRows },
+        { data: resultRows },
+        { data: gradedRows },
+        { data: liveTickRows },
+        { data: livePredRows },
+      ] = await Promise.all([
+        supabase
+          .from("prematch_totals")
+          .select(
+            "match_id,sport,home_team,away_team,commence_time,bookmaker,outcome_name,point,odds,fetched_at"
+          )
+          .eq("bookmaker", "Dafabet")
+          .order("fetched_at", { ascending: false })
+          .limit(8000),
+        supabase
+          .from("prematch_results")
+          .select("match_id,home_goals,away_goals,total_goals"),
+        supabase
+          .from("graded_line_outcomes")
+          .select(
+            "match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds"
+          )
+          .limit(2000),
+        supabase
+          .from("live_totals_ticks")
+          .select(
+            "match_id,sport,home_team,away_team,commence_time,match_minute,current_home_goals,current_away_goals,bookmaker,outcome_name,point,odds,fetched_at"
+          )
+          .order("fetched_at", { ascending: false })
+          .limit(1200),
+        supabase
+          .from("live_predictions")
+          .select(
+            "match_id,point,outcome_name,predicted_win_pct,fair_odds,edge_pct,prematch_move_pct,signal_tag,updated_at"
+          )
+          .order("updated_at", { ascending: false })
+          .limit(500),
+      ]);
 
       setTicks((tickRows as RawTick[]) ?? []);
       setResults((resultRows as RawResult[]) ?? []);
       setGradedOutcomes((gradedRows as RawGradedOutcome[]) ?? []);
+      setLiveTicks((liveTickRows as LiveRawTick[]) ?? []);
+      setLivePredictions((livePredRows as LivePredictionRow[]) ?? []);
       setNowMs(Date.now());
       await fetchLiveScores();
     } finally {
@@ -765,6 +786,33 @@ export default function SportsbookTerminalPage() {
     }, 30000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!userId || !autoSync) return;
+    const sb = getSupabaseBrowserClient();
+    if (!sb) return;
+    const channel = sb
+      .channel("live-terminal-stream")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "live_totals_ticks" },
+        () => {
+          void fetchMarketData();
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "live_predictions" },
+        () => {
+          void fetchMarketData();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void sb.removeChannel(channel);
+    };
+  }, [userId, autoSync]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
