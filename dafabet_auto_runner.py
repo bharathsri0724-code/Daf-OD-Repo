@@ -141,7 +141,7 @@ def parse_market_into_rows(
         point = float(match_line.group(2))
         odds_val = extract_decimal_price(out)
 
-        if 1.5 <= point <= 6.5 and 1.02 <= odds_val <= 25.0:
+        if 0.5 <= point <= 9.5 and 1.01 <= odds_val <= 100.0:
             captured_rows.append({
                 "match_id": ev_info["match_id"],
                 "sport": ev_info["sport"],
