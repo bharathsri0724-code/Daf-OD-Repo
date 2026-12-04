@@ -89,7 +89,7 @@ function toDateKeys(isoString: string): string[] {
   if (rawMatch) keys.add(rawMatch[1]);
 
   const normalized =
-    /[zZ]|[+-]\d{2}:?\d{2}$/.test(isoString) · isoString : `${isoString}Z`;
+    /[zZ]|[+-]\d{2}:?\d{2}$/.test(isoString) ? isoString : `${isoString}Z`;
   const dt = new Date(normalized);
   if (!Number.isNaN(dt.getTime())) {
     keys.add(dt.toLocaleDateString("en-CA"));
