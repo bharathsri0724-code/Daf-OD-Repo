@@ -1197,7 +1197,7 @@ const latestTickMs = useMemo(() => {
             </div>
           )}
 
-          {mfaRequired && (
+          {mfaRequired ? (
             <form onSubmit={handleVerifyMfa} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-neutral-800 mb-1.5">
@@ -1606,7 +1606,7 @@ const latestTickMs = useMemo(() => {
                 </span>
               </div>
 
-              {liveFeatures.length === 0 && (
+              {liveFeatures.length === 0 ? (
                 <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-3 text-xs text-neutral-600">
                   No live in-play ticks in <code className="font-mono">live_totals_ticks</code> yet. Start <code className="font-mono">python live_dafabet_collector.py</code> during live matches to stream real-time ticks.
                 </div>
@@ -1722,7 +1722,7 @@ const latestTickMs = useMemo(() => {
                   Auto-refreshes every 60s
                 </span>
               </div>
-              {activeLiveScoresList.length === 0 && (
+              {activeLiveScoresList.length === 0 ? (
                 <div className="text-xs text-neutral-600 py-2">
                   No live soccer scorelines reported right now. Matching Dafabet live-window lines appear below.
                 </div>
