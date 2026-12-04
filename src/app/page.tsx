@@ -59,7 +59,7 @@ function matchesWindow(line: LineFeature, windowFilter: WindowFilter): boolean {
 function OddsSparkline({ values }: { values: number[] }) {
   if (!values || values.length < 2) {
     return (
-      <div className="text-[11px] text-indigo-200/60">
+      <div className="text-[11px] text-slate-500">
         Single snapshot captured — more ticks plot drift curve.
       </div>
     );
@@ -82,8 +82,8 @@ function OddsSparkline({ values }: { values: number[] }) {
       <polyline
         fill="none"
         stroke="currentColor"
-        strokeWidth="2"
-        className="text-emerald-300"
+        strokeWidth="2.2"
+        className="text-emerald-600"
         points={pts}
       />
     </svg>
@@ -92,7 +92,7 @@ function OddsSparkline({ values }: { values: number[] }) {
 
 function IconShield() {
   return (
-    <svg className="w-6 h-6 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg className="w-6 h-6 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
       <path d="m9 12 2 2 4-4" />
     </svg>
@@ -102,7 +102,7 @@ function IconShield() {
 function IconRefresh({ spinning }: { spinning?: boolean }) {
   return (
     <svg
-      className={`w-3.5 h-3.5 text-cyan-300 ${spinning ? "animate-spin" : ""}`}
+      className={`w-3.5 h-3.5 text-sky-700 ${spinning ? "animate-spin" : ""}`}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -128,7 +128,7 @@ function IconLogout() {
 
 function IconFilter() {
   return (
-    <svg className="w-3.5 h-3.5 text-fuchsia-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg className="w-3.5 h-3.5 text-violet-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
     </svg>
   );
@@ -136,7 +136,7 @@ function IconFilter() {
 
 function IconFlame() {
   return (
-    <svg className="w-3.5 h-3.5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg className="w-3.5 h-3.5 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
     </svg>
   );
@@ -162,7 +162,7 @@ function IconArrowUp() {
 
 function IconTrending() {
   return (
-    <svg className="w-3.5 h-3.5 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg className="w-3.5 h-3.5 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
       <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
       <polyline points="16 7 22 7 22 13" />
     </svg>
@@ -491,12 +491,12 @@ export default function SportsbookTerminalPage() {
   }, [allFeatures, filteredLines, selectedLineKey]);
 
   const canvasBg =
-    "min-h-screen bg-[radial-gradient(ellipse_at_top_left,_#1e1b4b_0%,_#0b132b_48%,_#070c1b_100%)] text-slate-100 flex flex-col";
+    "min-h-screen bg-[radial-gradient(ellipse_at_top_left,_#e0f2fe_0%,_#f8fafc_48%,_#eef2ff_100%)] text-slate-900 flex flex-col";
 
   if (!authReady) {
     return (
       <div className={`${canvasBg} items-center justify-center`}>
-        <div className="px-4 py-2 rounded-full bg-indigo-950/80 border border-cyan-400/30 text-sm text-cyan-200 shadow-lg shadow-cyan-500/10">
+        <div className="px-4 py-2 rounded-full bg-white border border-sky-200 text-sm font-medium text-sky-700 shadow-sm">
           Initializing secure session...
         </div>
       </div>
@@ -506,23 +506,23 @@ export default function SportsbookTerminalPage() {
   if (!userEmail || mfaRequired) {
     return (
       <div className={`${canvasBg} items-center justify-center p-4`}>
-        <div className="w-full max-w-md rounded-2xl bg-gradient-to-b from-[#172142] to-[#101830] border border-cyan-400/25 p-7 shadow-2xl shadow-indigo-950/80">
+        <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 p-7 shadow-xl shadow-sky-900/5">
           <div className="flex items-center gap-2.5 mb-2">
-            <div className="p-2 rounded-xl bg-gradient-to-br from-cyan-500/20 to-fuchsia-500/20 border border-cyan-400/30">
+            <div className="p-2 rounded-xl bg-sky-50 border border-sky-200">
               <IconShield />
             </div>
-            <h1 className="text-xl font-bold tracking-tight bg-gradient-to-r from-cyan-300 via-emerald-300 to-fuchsia-300 bg-clip-text text-transparent">
+            <h1 className="text-xl font-bold tracking-tight bg-gradient-to-r from-sky-700 via-teal-600 to-violet-600 bg-clip-text text-transparent">
               OvrLine Terminal Auth
             </h1>
           </div>
-          <p className="text-xs text-slate-300/80 mb-6">
+          <p className="text-xs text-slate-600 mb-6">
             {mfaRequired
               ? "Enter the 6-digit code from your authenticator app to complete MFA."
               : "Sign in with your Supabase account to access pre-match odds & drift intelligence."}
           </p>
 
           {authError && (
-            <div className="mb-4 rounded-lg bg-rose-500/15 border border-rose-400/40 px-3.5 py-2.5 text-xs text-rose-200">
+            <div className="mb-4 rounded-lg bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">
               {authError}
             </div>
           )}
@@ -530,7 +530,7 @@ export default function SportsbookTerminalPage() {
           {mfaRequired ? (
             <form onSubmit={handleVerifyMfa} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-cyan-200 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Authenticator Code (TOTP)
                 </label>
                 <input
@@ -541,13 +541,13 @@ export default function SportsbookTerminalPage() {
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value)}
                   placeholder="123456"
-                  className="w-full rounded-xl bg-[#0a1022] border border-indigo-400/30 px-3.5 py-2.5 text-sm tracking-widest text-white focus:outline-none focus:border-cyan-400"
+                  className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm tracking-widest text-slate-900 focus:outline-none focus:border-sky-500"
                 />
               </div>
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full rounded-xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-teal-300 hover:brightness-110 text-slate-950 font-bold py-2.5 text-sm shadow-lg shadow-cyan-500/20 transition disabled:opacity-50"
+                className="w-full rounded-xl bg-gradient-to-r from-sky-600 via-teal-500 to-emerald-500 hover:brightness-105 text-white font-bold py-2.5 text-sm shadow-md shadow-sky-500/20 transition disabled:opacity-50"
               >
                 {authLoading ? "Verifying..." : "Verify 2FA Code"}
               </button>
@@ -555,7 +555,7 @@ export default function SportsbookTerminalPage() {
           ) : (
             <form onSubmit={handleSignIn} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-cyan-200 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Email
                 </label>
                 <input
@@ -564,11 +564,11 @@ export default function SportsbookTerminalPage() {
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full rounded-xl bg-[#0a1022] border border-indigo-400/30 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+                  className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-sky-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-cyan-200 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Password
                 </label>
                 <input
@@ -577,13 +577,13 @@ export default function SportsbookTerminalPage() {
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full rounded-xl bg-[#0a1022] border border-indigo-400/30 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+                  className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-sky-500"
                 />
               </div>
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full rounded-xl bg-gradient-to-r from-cyan-400 via-emerald-400 to-teal-300 hover:brightness-110 text-slate-950 font-bold py-2.5 text-sm shadow-lg shadow-cyan-500/20 transition disabled:opacity-50"
+                className="w-full rounded-xl bg-gradient-to-r from-sky-600 via-teal-500 to-emerald-500 hover:brightness-105 text-white font-bold py-2.5 text-sm shadow-md shadow-sky-500/20 transition disabled:opacity-50"
               >
                 {authLoading ? "Signing in..." : "Sign In to Terminal"}
               </button>
@@ -606,34 +606,34 @@ export default function SportsbookTerminalPage() {
 
   return (
     <div className={canvasBg}>
-      <header className="border-b border-indigo-400/20 bg-gradient-to-r from-[#131b36] via-[#172042] to-[#11243b] px-5 py-3 flex flex-wrap items-center justify-between gap-4 shadow-lg shadow-indigo-950/60">
+      <header className="border-b border-slate-200/90 bg-white/90 backdrop-blur px-5 py-3 flex flex-wrap items-center justify-between gap-4 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-cyan-400 via-emerald-400 to-fuchsia-500 p-[1.5px] shadow-md shadow-cyan-500/20">
-            <div className="h-full w-full rounded-[10px] bg-[#0b1226] flex items-center justify-center text-cyan-300 font-extrabold text-xs">
+          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-sky-500 via-teal-400 to-violet-500 p-[1.5px] shadow-sm">
+            <div className="h-full w-full rounded-[10px] bg-white flex items-center justify-center text-sky-700 font-extrabold text-xs">
               O/U
             </div>
           </div>
           <div>
-            <div className="text-sm font-extrabold tracking-wide bg-gradient-to-r from-cyan-300 via-emerald-200 to-fuchsia-300 bg-clip-text text-transparent">
+            <div className="text-sm font-extrabold tracking-wide bg-gradient-to-r from-sky-700 via-teal-600 to-violet-600 bg-clip-text text-transparent">
               OVRLINE QUANT TERMINAL
             </div>
-            <div className="text-[11px] text-indigo-200/75">
+            <div className="text-[11px] text-slate-600">
               Dafabet Day-Wise Matches, Results & Odds •{" "}
-              <span className="text-emerald-300 font-medium">
+              <span className="text-emerald-700 font-semibold">
                 {gradedOutcomes.length} Settled Outcomes
               </span>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 text-xs flex-wrap">
-          <div className="flex rounded-xl bg-[#090f21] border border-indigo-400/25 p-0.5">
+        <div className="flex items-center gap-2 text-xs flex-wrap">
+          <div className="flex rounded-xl bg-slate-100 border border-slate-200 p-0.5">
             <button
               onClick={() => setActiveTab("MARKETS")}
               className={`px-3 py-1 rounded-lg font-bold transition ${
                 activeTab === "MARKETS"
-                  ? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/40"
-                  : "text-indigo-200/70 hover:text-white"
+                  ? "bg-white text-sky-700 border border-sky-200 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
               Day Board
@@ -642,42 +642,42 @@ export default function SportsbookTerminalPage() {
               onClick={() => setActiveTab("SETTLED")}
               className={`px-3 py-1 rounded-lg font-bold transition ${
                 activeTab === "SETTLED"
-                  ? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/40"
-                  : "text-indigo-200/70 hover:text-white"
+                  ? "bg-white text-emerald-700 border border-emerald-200 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
               Settled Ledger ({gradedOutcomes.length})
             </button>
           </div>
 
-          <div className="px-3 py-1 rounded-full bg-indigo-950/90 border border-indigo-400/25">
-            <span className="text-indigo-200/75">Showing Lines: </span>
-            <span className="font-bold text-cyan-300">{filteredLines.length}</span>
+          <div className="px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-slate-700">
+            <span>Lines: </span>
+            <span className="font-bold text-sky-700">{filteredLines.length}</span>
           </div>
-          <div className="px-3 py-1 rounded-full bg-emerald-950/60 border border-emerald-400/35">
-            <span className="text-emerald-200/80">Steam (≤-2%): </span>
-            <span className="font-extrabold text-emerald-300">{steamCount}</span>
+          <div className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">
+            <span>Steam (≤-2%): </span>
+            <span className="font-extrabold text-emerald-700">{steamCount}</span>
           </div>
           <button
             onClick={() => setAutoSync((v) => !v)}
             className={`px-3 py-1 rounded-full border text-xs font-semibold transition ${
               autoSync
-                ? "bg-cyan-500/20 border-cyan-400/40 text-cyan-200"
-                : "bg-slate-900/80 border-slate-700 text-slate-400"
+                ? "bg-teal-50 border-teal-200 text-teal-800"
+                : "bg-slate-100 border-slate-200 text-slate-500"
             }`}
           >
             Auto-Sync 60s: {autoSync ? "ON" : "OFF"}
           </button>
           <button
             onClick={fetchMarketData}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600/70 to-cyan-600/70 hover:from-indigo-500/80 hover:to-cyan-500/80 border border-cyan-400/30 px-3 py-1.5 text-xs font-semibold text-white transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-1.5 text-xs font-semibold text-sky-800 transition"
           >
             <IconRefresh spinning={loadingData} />
             Sync
           </button>
           <button
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-rose-500/25 to-orange-500/25 hover:from-rose-500/35 hover:to-orange-500/35 text-rose-200 border border-rose-400/40 px-3 py-1.5 text-xs font-semibold transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 text-xs font-semibold transition"
           >
             <IconLogout />
             Logout
@@ -686,9 +686,9 @@ export default function SportsbookTerminalPage() {
       </header>
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1600px] w-full mx-auto">
-        <aside className="lg:col-span-3 rounded-2xl bg-gradient-to-b from-[#151f3d] to-[#0f172e] border border-indigo-400/20 p-4 space-y-5 h-fit shadow-xl shadow-indigo-950/50">
+        <aside className="lg:col-span-3 rounded-2xl bg-white border border-slate-200/90 p-4 space-y-5 h-fit shadow-sm">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-fuchsia-200">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-violet-700">
               <IconFilter />
               Search & Filters
             </div>
@@ -700,7 +700,7 @@ export default function SportsbookTerminalPage() {
                   setSearchQuery("");
                   setWindowFilter("ALL");
                 }}
-                className="text-[11px] font-semibold text-cyan-300 hover:underline"
+                className="text-[11px] font-semibold text-sky-700 hover:underline"
               >
                 Reset
               </button>
@@ -708,7 +708,7 @@ export default function SportsbookTerminalPage() {
           </div>
 
           <div className="space-y-2">
-            <label className="block text-xs font-medium text-cyan-200">
+            <label className="block text-xs font-semibold text-slate-700">
               Search Team / League
             </label>
             <input
@@ -716,12 +716,12 @@ export default function SportsbookTerminalPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="e.g. Arsenal, J-League, 2.5..."
-              className="w-full rounded-xl bg-[#090f21] border border-cyan-400/35 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-300"
+              className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             />
           </div>
 
           <div className="space-y-2">
-            <label className="block text-xs font-medium text-cyan-200">
+            <label className="block text-xs font-semibold text-slate-700">
               Live & Pre-Match Window
             </label>
             <div className="grid grid-cols-3 gap-1.5">
@@ -734,8 +734,8 @@ export default function SportsbookTerminalPage() {
                     onClick={() => setWindowFilter(opt.key)}
                     className={`rounded-xl py-1.5 px-2 text-xs font-bold border transition ${
                       active
-                        ? "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 border-cyan-200 shadow-md shadow-cyan-500/20"
-                        : "bg-[#090f21] text-indigo-100 border-indigo-400/20 hover:border-cyan-400/40"
+                        ? "bg-gradient-to-r from-sky-600 to-teal-500 text-white border-sky-600 shadow-xs"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300"
                     }`}
                   >
                     {opt.label}
@@ -746,14 +746,14 @@ export default function SportsbookTerminalPage() {
           </div>
 
           <div className="space-y-2">
-            <label className="block text-xs font-medium text-cyan-200">
+            <label className="block text-xs font-semibold text-slate-700">
               Match Date Calendar
             </label>
             <input
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full rounded-xl bg-[#090f21] border border-cyan-400/35 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-300"
+              className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             />
             {availableDates.length > 0 && (
               <div className="flex flex-wrap gap-1.5 pt-1">
@@ -766,8 +766,8 @@ export default function SportsbookTerminalPage() {
                       onClick={() => setSelectedDate(active ? "" : dKey)}
                       className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition ${
                         active
-                          ? "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 border-cyan-200"
-                          : "bg-[#090f21] text-indigo-200 border-indigo-400/25 hover:border-cyan-400/50"
+                          ? "bg-sky-600 text-white border-sky-600"
+                          : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300"
                       }`}
                     >
                       {dKey.slice(5)} ({count})
@@ -779,13 +779,13 @@ export default function SportsbookTerminalPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-indigo-200/80 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               League
             </label>
             <select
               value={selectedLeague}
               onChange={(e) => setSelectedLeague(e.target.value)}
-              className="w-full rounded-xl bg-[#090f21] border border-indigo-400/30 px-3 py-2 text-xs text-cyan-100 focus:outline-none focus:border-cyan-400"
+              className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             >
               {leagues.map((lg) => (
                 <option key={lg} value={lg}>
@@ -796,7 +796,7 @@ export default function SportsbookTerminalPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-indigo-200/80 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               Side
             </label>
             <div className="grid grid-cols-3 gap-1.5">
@@ -806,8 +806,8 @@ export default function SportsbookTerminalPage() {
                   onClick={() => setSelectedSide(s)}
                   className={`rounded-xl py-1.5 text-xs font-bold border transition ${
                     selectedSide === s
-                      ? "bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 border-cyan-200 shadow-md shadow-cyan-500/20"
-                      : "bg-[#090f21] text-indigo-100 border-indigo-400/20 hover:border-cyan-400/40"
+                      ? "bg-gradient-to-r from-sky-600 to-teal-500 text-white border-sky-600 shadow-xs"
+                      : "bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300"
                   }`}
                 >
                   {s}
@@ -817,13 +817,13 @@ export default function SportsbookTerminalPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-indigo-200/80 mb-1.5">
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
               Goal Line
             </label>
             <select
               value={selectedPoint}
               onChange={(e) => setSelectedPoint(e.target.value)}
-              className="w-full rounded-xl bg-[#090f21] border border-indigo-400/30 px-3 py-2 text-xs text-cyan-100 focus:outline-none focus:border-cyan-400"
+              className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             >
               {points.map((pt) => (
                 <option key={pt} value={pt}>
@@ -834,7 +834,7 @@ export default function SportsbookTerminalPage() {
           </div>
 
           <div className="space-y-2">
-            <label className="block text-xs font-medium text-indigo-200/80">
+            <label className="block text-xs font-semibold text-slate-700">
               Odds Range
             </label>
             <select
@@ -844,7 +844,7 @@ export default function SportsbookTerminalPage() {
                 setMinOdds(lo);
                 setMaxOdds(hi);
               }}
-              className="w-full rounded-xl bg-[#090f21] border border-indigo-400/30 px-3 py-2 text-xs text-cyan-100 focus:outline-none focus:border-cyan-400"
+              className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
             >
               {ODDS_PRESETS.map((preset) => (
                 <option key={preset.label} value={`${preset.min}-${preset.max}`}>
@@ -860,7 +860,7 @@ export default function SportsbookTerminalPage() {
                 value={minOdds}
                 onChange={(e) => setMinOdds(Number(e.target.value) || 1.01)}
                 placeholder="Min Odds"
-                className="rounded-xl bg-[#090f21] border border-indigo-400/30 px-2.5 py-1.5 text-xs text-cyan-100 focus:outline-none focus:border-cyan-400"
+                className="rounded-xl bg-slate-50 border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
               />
               <input
                 type="number"
@@ -869,13 +869,13 @@ export default function SportsbookTerminalPage() {
                 value={maxOdds}
                 onChange={(e) => setMaxOdds(Number(e.target.value) || 100.0)}
                 placeholder="Max Odds"
-                className="rounded-xl bg-[#090f21] border border-indigo-400/30 px-2.5 py-1.5 text-xs text-cyan-100 focus:outline-none focus:border-cyan-400"
+                className="rounded-xl bg-slate-50 border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-sky-500"
               />
             </div>
           </div>
 
-          <label className="flex items-center justify-between rounded-xl bg-gradient-to-r from-amber-500/15 via-fuchsia-500/10 to-indigo-950/60 border border-amber-400/35 px-3 py-2.5 cursor-pointer hover:border-amber-300/60 transition">
-            <span className="flex items-center gap-2 text-xs font-semibold text-amber-200">
+          <label className="flex items-center justify-between rounded-xl bg-amber-50/90 border border-amber-200 px-3 py-2.5 cursor-pointer hover:border-amber-300 transition">
+            <span className="flex items-center gap-2 text-xs font-semibold text-amber-900">
               <IconFlame />
               Steam Moves Only (≤ -2%)
             </span>
@@ -883,21 +883,21 @@ export default function SportsbookTerminalPage() {
               type="checkbox"
               checked={steamOnly}
               onChange={(e) => setSteamOnly(e.target.checked)}
-              className="accent-emerald-400 w-4 h-4"
+              className="accent-emerald-600 w-4 h-4"
             />
           </label>
         </aside>
 
         <section className="lg:col-span-6 space-y-3">
           {(selectedDate || searchQuery || windowFilter !== "ALL") && (
-            <div className="flex items-center justify-between rounded-xl bg-indigo-950/80 border border-cyan-400/30 px-4 py-2 text-xs flex-wrap gap-2">
+            <div className="flex items-center justify-between rounded-xl bg-white border border-sky-200 px-4 py-2 text-xs flex-wrap gap-2 shadow-xs">
               <div>
-                <span className="text-cyan-300 font-bold">
+                <span className="text-sky-700 font-bold">
                   {windowFilter !== "ALL" ? `Window: ${windowFilter}` : "All Windows"}
                   {selectedDate ? ` • Date: ${selectedDate}` : ""}
                   {searchQuery ? ` • Query: "${searchQuery}"` : ""}
                 </span>
-                <span className="text-indigo-200/75 ml-2">
+                <span className="text-slate-600 ml-2">
                   • {matchCards.length} matches shown
                 </span>
               </div>
@@ -908,7 +908,7 @@ export default function SportsbookTerminalPage() {
                   setSearchQuery("");
                   setWindowFilter("ALL");
                 }}
-                className="text-cyan-200 hover:text-white font-semibold"
+                className="text-sky-700 hover:underline font-semibold"
               >
                 Clear
               </button>
@@ -916,23 +916,23 @@ export default function SportsbookTerminalPage() {
           )}
 
           {matchCards.length === 0 ? (
-            <div className="rounded-2xl bg-[#131c38] border border-indigo-400/20 p-8 text-center text-xs text-indigo-200/80">
+            <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center text-xs text-slate-600 shadow-sm">
               No matching Dafabet Over/Under lines found for the active search, window, date, or filters.
             </div>
           ) : (
             matchCards.map((match, idx) => {
               const leagueAccents = [
-                "text-cyan-300 bg-cyan-500/15 border-cyan-400/30",
-                "text-fuchsia-300 bg-fuchsia-500/15 border-fuchsia-400/30",
-                "text-amber-300 bg-amber-500/15 border-amber-400/30",
-                "text-emerald-300 bg-emerald-500/15 border-emerald-400/30",
+                "text-sky-700 bg-sky-50 border-sky-200",
+                "text-violet-700 bg-violet-50 border-violet-200",
+                "text-amber-800 bg-amber-50 border-amber-200",
+                "text-emerald-700 bg-emerald-50 border-emerald-200",
               ];
               const badgeStyle = leagueAccents[idx % leagueAccents.length];
 
               return (
                 <div
                   key={match.match_id}
-                  className="rounded-2xl bg-gradient-to-br from-[#162040] via-[#121b36] to-[#0e152b] border border-indigo-400/20 p-4 hover:border-cyan-400/45 shadow-lg shadow-indigo-950/50 transition"
+                  className="rounded-2xl bg-white border border-slate-200/90 p-4 hover:border-sky-300 shadow-sm transition"
                 >
                   <div className="flex items-start justify-between gap-2 mb-3">
                     <div>
@@ -943,23 +943,23 @@ export default function SportsbookTerminalPage() {
                           {match.league}
                         </span>
                         {match.is_live_window && !match.final_score_label && (
-                          <span className="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/40">
+                          <span className="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
                             LIVE WINDOW
                           </span>
                         )}
                         {match.final_score_label && (
-                          <span className="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40">
+                          <span className="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                             Result: {match.final_score_label}
                           </span>
                         )}
                       </div>
-                      <h2 className="text-sm font-bold text-white mt-1.5">
+                      <h2 className="text-sm font-bold text-slate-900 mt-1.5">
                         {match.home_team}{" "}
-                        <span className="text-fuchsia-400 font-semibold">vs</span>{" "}
+                        <span className="text-violet-600 font-semibold">vs</span>{" "}
                         {match.away_team}
                       </h2>
                     </div>
-                    <div className="text-right text-[11px] text-indigo-200/70 bg-indigo-950/70 border border-indigo-400/15 px-2.5 py-1 rounded-lg">
+                    <div className="text-right text-[11px] text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg">
                       {new Date(match.commence_time).toLocaleString()}
                     </div>
                   </div>
@@ -975,31 +975,31 @@ export default function SportsbookTerminalPage() {
                         isWon && line.winning_odds ? line.winning_odds : line.curr_odds;
 
                       const cardTone = isWon
-                        ? "bg-gradient-to-r from-emerald-950/80 to-emerald-900/25 border-emerald-400/55 hover:border-emerald-300"
+                        ? "bg-emerald-50/90 border-emerald-400 hover:border-emerald-500"
                         : isLost
-                        ? "bg-gradient-to-r from-rose-950/80 to-rose-900/25 border-rose-400/55 hover:border-rose-300"
+                        ? "bg-rose-50/90 border-rose-300 hover:border-rose-400"
                         : isShortening
-                        ? "bg-gradient-to-r from-emerald-950/55 to-[#0a1226] border-emerald-500/25 hover:border-emerald-400/60"
-                        : "bg-gradient-to-r from-indigo-950/60 to-[#0a1226] border-indigo-400/20 hover:border-cyan-400/45";
+                        ? "bg-teal-50/60 border-teal-200 hover:border-teal-400"
+                        : "bg-slate-50/90 border-slate-200 hover:border-sky-300";
 
                       const oddsTone = isWon
-                        ? "text-emerald-300"
+                        ? "text-emerald-700"
                         : isLost
-                        ? "text-rose-400"
+                        ? "text-rose-600"
                         : isShortening
-                        ? "text-emerald-300"
-                        : "text-cyan-200";
+                        ? "text-emerald-700"
+                        : "text-sky-700";
 
                       return (
                         <button
                           key={line.key}
                           onClick={() => setSelectedLineKey(line.key)}
                           className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-left border transition ${cardTone} ${
-                            isSelected ? "ring-1 ring-cyan-300/70" : ""
+                            isSelected ? "ring-2 ring-sky-400/70" : ""
                           }`}
                         >
                           <div>
-                            <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                            <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                               <span>
                                 {line.outcome_name} {line.point.toFixed(2)}
                               </span>
@@ -1007,20 +1007,20 @@ export default function SportsbookTerminalPage() {
                                 <span
                                   className={`text-[9px] px-1.5 py-0.5 rounded font-extrabold ${
                                     isWon
-                                      ? "bg-emerald-500/30 text-emerald-200 border border-emerald-400/40"
+                                      ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
                                       : isLost
-                                      ? "bg-rose-500/30 text-rose-200 border border-rose-400/40"
-                                      : "bg-amber-500/25 text-amber-300 border border-amber-400/40"
+                                      ? "bg-rose-100 text-rose-700 border border-rose-300"
+                                      : "bg-amber-100 text-amber-800 border border-amber-300"
                                   }`}
                                 >
                                   {line.grade_status}
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-indigo-200/75 flex items-center gap-1 mt-0.5">
+                            <div className="text-[11px] text-slate-600 flex items-center gap-1 mt-0.5">
                               <span>Pred {line.model_win_pct.toFixed(1)}%</span>
                               <span>•</span>
-                              <span className="text-cyan-300/90">
+                              <span className="text-sky-700 font-medium">
                                 Fair {line.fair_odds.toFixed(2)}
                               </span>
                             </div>
@@ -1033,14 +1033,14 @@ export default function SportsbookTerminalPage() {
                             <div
                               className={`text-[11px] font-bold inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md mt-0.5 ${
                                 isWon
-                                  ? "bg-emerald-500/25 text-emerald-200"
+                                  ? "bg-emerald-100 text-emerald-800"
                                   : isLost
-                                  ? "bg-rose-500/25 text-rose-200"
+                                  ? "bg-rose-100 text-rose-700"
                                   : isShortening
-                                  ? "bg-emerald-500/20 text-emerald-300"
+                                  ? "bg-emerald-100 text-emerald-800"
                                   : isDrifting
-                                  ? "bg-amber-500/20 text-amber-300"
-                                  : "bg-slate-800 text-slate-300"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-slate-200/80 text-slate-700"
                               }`}
                             >
                               {isShortening && <IconArrowDown />}
@@ -1059,30 +1059,30 @@ export default function SportsbookTerminalPage() {
           )}
         </section>
 
-        <aside className="lg:col-span-3 rounded-2xl bg-gradient-to-b from-[#172142] via-[#121a34] to-[#0d1428] border border-cyan-400/25 p-4 space-y-4 h-fit shadow-xl shadow-indigo-950/60">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-200">
+        <aside className="lg:col-span-3 rounded-2xl bg-white border border-slate-200/90 p-4 space-y-4 h-fit shadow-sm">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-700">
             <IconTrending />
             Prediction & Drift Slip
           </div>
 
           {!activeLine ? (
-            <div className="text-xs text-indigo-200/75">Select a line to inspect.</div>
+            <div className="text-xs text-slate-600">Select a line to inspect.</div>
           ) : (
             <>
-              <div className="rounded-xl bg-[#090f21] border border-indigo-400/25 p-3.5">
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-xs font-bold text-white">
+                  <div className="text-xs font-bold text-slate-900">
                     {activeLine.home_team} vs {activeLine.away_team}
                   </div>
                   <span
                     className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
                       activeLine.grade_status === "WON"
-                        ? "bg-emerald-500/25 text-emerald-300 border border-emerald-400/40"
+                        ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
                         : activeLine.grade_status === "LOST"
-                        ? "bg-rose-500/25 text-rose-300 border border-rose-400/40"
+                        ? "bg-rose-100 text-rose-700 border border-rose-300"
                         : activeLine.grade_status === "PUSH"
-                        ? "bg-amber-500/25 text-amber-300 border border-amber-400/40"
-                        : "bg-indigo-500/20 text-indigo-200 border border-indigo-400/30"
+                        ? "bg-amber-100 text-amber-800 border border-amber-300"
+                        : "bg-sky-100 text-sky-800 border border-sky-200"
                     }`}
                   >
                     {activeLine.grade_status}
@@ -1091,48 +1091,48 @@ export default function SportsbookTerminalPage() {
                 <div
                   className={`text-xs font-bold mt-1.5 ${
                     activeLine.grade_status === "WON"
-                      ? "text-emerald-300"
+                      ? "text-emerald-700"
                       : activeLine.grade_status === "LOST"
-                      ? "text-rose-400"
+                      ? "text-rose-600"
                       : activeLine.float_move_pct < 0
-                      ? "text-emerald-300"
-                      : "text-cyan-300"
+                      ? "text-emerald-700"
+                      : "text-sky-700"
                   }`}
                 >
                   {activeLine.outcome_name} {activeLine.point.toFixed(2)} @{" "}
                   {shownOddsForSlip(activeLine).toFixed(2)}
                 </div>
-                <div className="text-[11px] text-indigo-200/75 mt-1">
+                <div className="text-[11px] text-slate-600 mt-1">
                   Open {activeLine.open_odds.toFixed(2)} • Range {activeLine.min_odds.toFixed(2)} –{" "}
                   {activeLine.max_odds.toFixed(2)} ({activeLine.snapshots} ticks)
                 </div>
-                <div className="mt-2 pt-2 border-t border-indigo-400/15">
+                <div className="mt-2 pt-2 border-t border-slate-200">
                   <OddsSparkline values={activeLine.odds_history} />
                 </div>
                 {activeLine.winning_odds && (
-                  <div className="text-[11px] font-bold text-emerald-300 mt-1">
+                  <div className="text-[11px] font-bold text-emerald-700 mt-1">
                     Winning Odds: {activeLine.winning_odds.toFixed(2)}
                   </div>
                 )}
                 {activeLine.final_score_label && (
-                  <div className="text-[11px] text-indigo-200 mt-0.5">
+                  <div className="text-[11px] text-slate-700 mt-0.5">
                     Result: {activeLine.final_score_label}
                   </div>
                 )}
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded-xl bg-[#090f21] border border-fuchsia-400/30 p-2.5">
-                  <div className="text-[11px] text-fuchsia-200/75">Pred. Win Prob.</div>
-                  <div className="font-extrabold text-fuchsia-300 mt-0.5">
+                <div className="rounded-xl bg-violet-50/70 border border-violet-200 p-2.5">
+                  <div className="text-[11px] text-violet-700">Pred. Win Prob.</div>
+                  <div className="font-extrabold text-violet-900 mt-0.5">
                     {activeLine.model_win_pct.toFixed(1)}% ({activeLine.signal_label})
                   </div>
                 </div>
-                <div className="rounded-xl bg-[#090f21] border border-indigo-400/25 p-2.5">
-                  <div className="text-[11px] text-indigo-200/70">Fair Odds / Edge</div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
+                  <div className="text-[11px] text-slate-600">Fair Odds / Edge</div>
                   <div
                     className={`font-extrabold mt-0.5 ${
-                      activeLine.edge_pct >= 0 ? "text-emerald-300" : "text-amber-300"
+                      activeLine.edge_pct >= 0 ? "text-emerald-700" : "text-amber-700"
                     }`}
                   >
                     {activeLine.fair_odds.toFixed(2)} /{" "}
@@ -1140,17 +1140,17 @@ export default function SportsbookTerminalPage() {
                     {activeLine.edge_pct.toFixed(1)}%
                   </div>
                 </div>
-                <div className="rounded-xl bg-[#090f21] border border-indigo-400/25 p-2.5">
-                  <div className="text-[11px] text-indigo-200/70">No-Vig / CLV</div>
-                  <div className="font-extrabold text-cyan-200 mt-0.5">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
+                  <div className="text-[11px] text-slate-600">No-Vig / CLV</div>
+                  <div className="font-extrabold text-sky-800 mt-0.5">
                     {activeLine.no_vig_pct.toFixed(1)}% /{" "}
                     {activeLine.clv_pct > 0 ? "+" : ""}
                     {activeLine.clv_pct.toFixed(1)}%
                   </div>
                 </div>
-                <div className="rounded-xl bg-[#090f21] border border-emerald-400/25 p-2.5">
-                  <div className="text-[11px] text-emerald-200/75">Book Margin / Hist.</div>
-                  <div className="font-extrabold text-cyan-200 mt-0.5">
+                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-2.5">
+                  <div className="text-[11px] text-emerald-800">Book Margin / Hist.</div>
+                  <div className="font-extrabold text-slate-900 mt-0.5">
                     {activeLine.margin_pct.toFixed(1)}% /{" "}
                     {activeLine.empirical_win_pct !== null
                       ? `${activeLine.empirical_win_pct.toFixed(1)}%`
@@ -1159,8 +1159,8 @@ export default function SportsbookTerminalPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl bg-gradient-to-br from-[#0a1126] to-[#111c3a] border border-cyan-400/25 p-3 space-y-2.5">
-                <label className="block text-[11px] font-medium text-cyan-200/85">
+              <div className="rounded-xl bg-gradient-to-br from-sky-50/80 to-indigo-50/70 border border-sky-200 p-3 space-y-2.5">
+                <label className="block text-[11px] font-semibold text-slate-700">
                   Simulated Stake (₹)
                 </label>
                 <input
@@ -1169,15 +1169,15 @@ export default function SportsbookTerminalPage() {
                   step={100}
                   value={stakeAmount}
                   onChange={(e) => setStakeAmount(Math.max(0, Number(e.target.value)))}
-                  className="w-full rounded-xl bg-[#162244] border border-cyan-400/35 px-3 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-emerald-300"
+                  className="w-full rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:border-sky-500"
                 />
                 <div className="flex justify-between text-xs pt-1">
-                  <span className="text-indigo-200/75">Est. Profit</span>
-                  <span className="font-bold text-emerald-300">+{estProfit}</span>
+                  <span className="text-slate-600">Est. Profit</span>
+                  <span className="font-bold text-emerald-700">+{estProfit}</span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-indigo-200/75">Total Return</span>
-                  <span className="font-extrabold text-cyan-200">{estPayout}</span>
+                  <span className="text-slate-600">Total Return</span>
+                  <span className="font-extrabold text-sky-800">{estPayout}</span>
                 </div>
               </div>
             </>
