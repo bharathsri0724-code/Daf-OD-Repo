@@ -80,7 +80,7 @@ export function buildLineFeatures(
   gradedOutcomes: RawGradedOutcome[] = [],
   nowMs: number = 0
 ): LineFeature[] {
-  const effectiveNow = nowMs > 0 ? nowMs : Date.now();
+  const effectiveNow = nowMs > 0 ? nowMs : 0;
 
   const sorted = [...ticks]
     .filter((row) => row.bookmaker === "Dafabet" && Number(row.odds) > 1.0)
@@ -211,9 +211,10 @@ export function buildLineFeatures(
       signalLabel = "LEAN";
     }
 
-    const minutesToKickoff = Number.isFinite(kickoffMs)
-      ? Math.round((kickoffMs - effectiveNow) / 60000)
-      : 9999;
+    const minutesToKickoff =
+      effectiveNow > 0 && Number.isFinite(kickoffMs)
+        ? Math.round((kickoffMs - effectiveNow) / 60000)
+        : 9999;
 
     const matchResult = resultByMatchId.get(last.match_id);
     const graded = outcomeByLineKey.get(key);
