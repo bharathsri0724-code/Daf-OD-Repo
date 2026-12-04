@@ -21,7 +21,9 @@ interface LiveScoreItem {
   awayScore: string;
   totalGoals: number;
   statusDetail: string;
+  state: "pre" | "in" | "post";
   isLive: boolean;
+  isCompleted: boolean;
   leagueName: string;
 }
 
@@ -33,6 +35,7 @@ interface MatchGroup {
   commence_time: string;
   is_live_window: boolean;
   final_score_label: string | null;
+  has_result: boolean;
   live_score: LiveScoreItem | null;
   best_edge: number;
   strongest_steam: number;
@@ -72,7 +75,10 @@ function toLocalDateKey(isoString: string): string {
 function normalizeTeamName(name: string): string {
   return name
     .toLowerCase()
-    .replace(/\b(fc|cf|sc|ac|as|bk|fk|afc|ssc|ud|cd|sd|nk|gnk|b|u21|u23|ii|united|city)\b/g, " ")
+    .replace(
+      /\b(fc|cf|sc|ac|as|bk|fk|afc|ssc|ud|cd|sd|nk|gnk|b|u21|u23|ii|united|city)\b/g,
+      " "
+    )
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
@@ -102,9 +108,13 @@ function matchLiveScore(
   return null;
 }
 
-function matchesWindow(line: LineFeature, windowFilter: WindowFilter): boolean {
+function matchesWindow(
+  line: LineFeature,
+  windowFilter: WindowFilter,
+  liveMatch: LiveScoreItem | null
+): boolean {
   if (windowFilter === "ALL") return true;
-  if (windowFilter === "LIVE") return line.is_live_window;
+  if (windowFilter === "LIVE") return Boolean(line.is_live_window || liveMatch?.isLive);
   const maxMins =
     windowFilter === "PRE_3H"
       ? 180
@@ -318,7 +328,7 @@ export default function SportsbookTerminalPage() {
   const [expandedMatchIds, setExpandedMatchIds] = useState<Record<string, boolean>>({});
   const [loadingData, setLoadingData] = useState(false);
   const [autoSync, setAutoSync] = useState(true);
-  const [activeTab, setActiveTab] = useState<"MARKETS" | "SETTLED">("MARKETS");
+  const [activeTab, setActiveTab] = useState<"MARKETS" | "RESULTS" | "SETTLED">("MARKETS");
   const [sortMode, setSortMode] = useState<BoardSortMode>("EDGE_DESC");
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -577,18 +587,41 @@ export default function SportsbookTerminalPage() {
     return ["ALL", ...Array.from(set).sort((a, b) => Number(a) - Number(b))];
   }, [allFeatures]);
 
+  const liveScoreByMatchId = useMemo(() => {
+    const map = new Map<string, LiveScoreItem | null>();
+    const seenMatches = new Map<string, { home: string; away: string }>();
+    for (const f of allFeatures) {
+      if (!seenMatches.has(f.match_id)) {
+        seenMatches.set(f.match_id, { home: f.home_team, away: f.away_team });
+      }
+    }
+    for (const [matchId, teams] of seenMatches.entries()) {
+      map.set(matchId, matchLiveScore(teams.home, teams.away, liveScores));
+    }
+    return map;
+  }, [allFeatures, liveScores]);
+
   const filteredLines = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allFeatures.filter((line) => {
+      const liveMatch = liveScoreByMatchId.get(line.match_id) ?? null;
       if (q) {
         const hay = `${line.home_team} ${line.away_team} ${line.league} ${line.point}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
-      if (!matchesWindow(line, windowFilter)) return false;
+      if (!matchesWindow(line, windowFilter, liveMatch)) return false;
       if (selectedDate && toLocalDateKey(line.commence_time) !== selectedDate) {
         return false;
       }
       if (activeTab === "SETTLED" && line.grade_status === "PENDING") return false;
+      if (
+        activeTab === "RESULTS" &&
+        !line.final_score_label &&
+        !liveMatch?.isCompleted &&
+        line.grade_status === "PENDING"
+      ) {
+        return false;
+      }
       if (selectedLeague !== "ALL" && line.league !== selectedLeague) return false;
       if (selectedSide !== "ALL" && line.outcome_name !== selectedSide) return false;
       if (selectedPoint !== "ALL" && line.point.toFixed(2) !== selectedPoint)
@@ -599,6 +632,7 @@ export default function SportsbookTerminalPage() {
     });
   }, [
     allFeatures,
+    liveScoreByMatchId,
     searchQuery,
     windowFilter,
     selectedDate,
@@ -615,13 +649,21 @@ export default function SportsbookTerminalPage() {
     const matchMap = new Map<string, MatchGroup>();
 
     for (const line of filteredLines) {
+      const liveMatch = liveScoreByMatchId.get(line.match_id) ?? null;
+      const derivedFinal =
+        line.final_score_label ??
+        (liveMatch?.isCompleted
+          ? `${liveMatch.homeScore}-${liveMatch.awayScore} (${liveMatch.totalGoals} goals)`
+          : null);
+
       const existing = matchMap.get(line.match_id);
       if (existing) {
         existing.lines.push(line);
         existing.best_edge = Math.max(existing.best_edge, line.edge_pct);
         existing.strongest_steam = Math.min(existing.strongest_steam, line.float_move_pct);
-        if (!existing.final_score_label && line.final_score_label) {
-          existing.final_score_label = line.final_score_label;
+        if (!existing.final_score_label && derivedFinal) {
+          existing.final_score_label = derivedFinal;
+          existing.has_result = true;
         }
       } else {
         matchMap.set(line.match_id, {
@@ -631,8 +673,9 @@ export default function SportsbookTerminalPage() {
           away_team: line.away_team,
           commence_time: line.commence_time,
           is_live_window: line.is_live_window,
-          final_score_label: line.final_score_label,
-          live_score: matchLiveScore(line.home_team, line.away_team, liveScores),
+          final_score_label: derivedFinal,
+          has_result: Boolean(derivedFinal),
+          live_score: liveMatch,
           best_edge: line.edge_pct,
           strongest_steam: line.float_move_pct,
           lines: [line],
@@ -672,11 +715,18 @@ export default function SportsbookTerminalPage() {
         }
         return a.league.localeCompare(b.league);
       });
-  }, [filteredLines, liveScores, sortMode]);
+  }, [filteredLines, liveScoreByMatchId, sortMode]);
 
   const totalMatchCount = useMemo(
     () => leagueGroups.reduce((acc, g) => acc + g.matches.length, 0),
     [leagueGroups]
+  );
+
+  const liveMatchCount = useMemo(
+    () =>
+      Array.from(liveScoreByMatchId.values()).filter((s) => Boolean(s?.isLive))
+        .length,
+    [liveScoreByMatchId]
   );
 
   const activeLine = useMemo(() => {
@@ -687,6 +737,11 @@ export default function SportsbookTerminalPage() {
     }
     return filteredLines[0] ?? allFeatures[0];
   }, [allFeatures, filteredLines, selectedLineKey]);
+
+  const activeLiveMatch = useMemo(() => {
+    if (!activeLine) return null;
+    return liveScoreByMatchId.get(activeLine.match_id) ?? null;
+  }, [activeLine, liveScoreByMatchId]);
 
   const canvasBg =
     "min-h-screen bg-[#060911] text-slate-100 flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200";
@@ -814,9 +869,13 @@ export default function SportsbookTerminalPage() {
               DREAM QUANTAM TERMINAL
             </div>
             <div className="text-[11px] text-slate-400">
-              Dafabet Totals & Drift Engine •{" "}
+              Dafabet Totals, Live Scores & Results •{" "}
               <span className="text-emerald-400 font-mono font-semibold tabular-nums">
                 {gradedOutcomes.length} Settled
+              </span>{" "}
+              •{" "}
+              <span className="text-cyan-300 font-mono font-semibold tabular-nums">
+                {results.length} Results
               </span>
             </div>
           </div>
@@ -835,6 +894,16 @@ export default function SportsbookTerminalPage() {
               Day Board
             </button>
             <button
+              onClick={() => setActiveTab("RESULTS")}
+              className={`px-3 py-1 rounded-lg font-semibold transition ${
+                activeTab === "RESULTS"
+                  ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              Results ({results.length})
+            </button>
+            <button
               onClick={() => setActiveTab("SETTLED")}
               className={`px-3 py-1 rounded-lg font-semibold transition ${
                 activeTab === "SETTLED"
@@ -846,6 +915,10 @@ export default function SportsbookTerminalPage() {
             </button>
           </div>
 
+          <div className="px-3 py-1 rounded-full bg-rose-950/70 border border-rose-500/35 text-rose-300 font-mono tabular-nums">
+            <span>Live </span>
+            <span className="font-bold">{liveMatchCount}</span>
+          </div>
           <div className="px-3 py-1 rounded-full bg-[#0d1322] border border-slate-800 text-slate-300 font-mono tabular-nums">
             <span>Lines </span>
             <span className="font-bold text-cyan-300">{filteredLines.length}</span>
@@ -1098,6 +1171,7 @@ export default function SportsbookTerminalPage() {
               </span>
               <span className="text-slate-400 ml-2">
                 ({leagueGroups.length} Leagues)
+                {activeTab === "RESULTS" ? " • Results View" : ""}
                 {windowFilter !== "ALL" ? ` • ${windowFilter}` : ""}
                 {selectedDate ? ` • ${selectedDate}` : ""}
                 {searchQuery ? ` • "${searchQuery}"` : ""}
@@ -1119,7 +1193,9 @@ export default function SportsbookTerminalPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    const anyOpen = leagueGroups.some((g) => Boolean(expandedLeagues[g.league]));
+                    const anyOpen = leagueGroups.some(
+                      (g) => Boolean(expandedLeagues[g.league])
+                    );
                     const nextState: Record<string, boolean> = {};
                     for (const g of leagueGroups) nextState[g.league] = !anyOpen;
                     setExpandedLeagues(nextState);
@@ -1149,7 +1225,7 @@ export default function SportsbookTerminalPage() {
 
           {leagueGroups.length === 0 ? (
             <div className="rounded-2xl bg-[#0d1322] border border-slate-800 p-8 text-center text-xs text-slate-400">
-              No matching Dafabet Over/Under lines found for the active search, window, date, or filters.
+              No matching Dafabet Over/Under matches found for the active tab, window, date, or filters.
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -1188,9 +1264,9 @@ export default function SportsbookTerminalPage() {
 
                           const liveScoreBadge =
                             match.live_score && !match.final_score_label
-                              ? `${match.live_score.homeTeam} ${match.live_score.homeScore} - ${match.live_score.awayScore} ${match.live_score.awayTeam}${
+                              ? `${match.live_score.homeScore} - ${match.live_score.awayScore}${
                                   match.live_score.statusDetail
-                                    ? ` (${match.live_score.statusDetail})`
+                                    ? ` · ${match.live_score.statusDetail}`
                                     : ""
                                 }`
                               : null;
@@ -1210,12 +1286,12 @@ export default function SportsbookTerminalPage() {
                                         </span>
                                       )}
                                     {liveScoreBadge && (
-                                      <span className="inline-block text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full bg-cyan-950 text-cyan-200 border border-cyan-500/35">
-                                        {liveScoreBadge}
+                                      <span className="inline-block text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-cyan-950 text-cyan-200 border border-cyan-500/35 tabular-nums">
+                                        Score: {liveScoreBadge}
                                       </span>
                                     )}
                                     {match.final_score_label && (
-                                      <span className="inline-block text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+                                      <span className="inline-block text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/40 tabular-nums">
                                         FT: {match.final_score_label}
                                       </span>
                                     )}
@@ -1325,6 +1401,12 @@ export default function SportsbookTerminalPage() {
                 <div className="mt-2 pt-2 border-t border-slate-800">
                   <OddsSparkline values={activeLine.odds_history} />
                 </div>
+                {activeLiveMatch && !activeLine.final_score_label && (
+                  <div className="text-[11px] font-mono font-semibold text-cyan-300 mt-1 tabular-nums">
+                    Live Score: {activeLiveMatch.homeScore} - {activeLiveMatch.awayScore}
+                    {activeLiveMatch.statusDetail ? ` (${activeLiveMatch.statusDetail})` : ""}
+                  </div>
+                )}
                 {activeLine.winning_odds && (
                   <div className="text-[11px] font-mono font-bold text-emerald-400 mt-1">
                     Settled Odds: {activeLine.winning_odds.toFixed(2)}
@@ -1332,7 +1414,7 @@ export default function SportsbookTerminalPage() {
                 )}
                 {activeLine.final_score_label && (
                   <div className="text-[11px] font-mono text-slate-300 mt-0.5">
-                    FT: {activeLine.final_score_label}
+                    FT Result: {activeLine.final_score_label}
                   </div>
                 )}
               </div>
