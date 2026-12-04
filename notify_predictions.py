@@ -128,6 +128,7 @@ def main() -> int:
     except Exception:
         pass
 
+    active_pred_rows = []
     fresh_12h = []
     fresh_24h = []
     new_alert_rows = []
@@ -152,6 +153,22 @@ def main() -> int:
         if alert_key in already_sent:
             continue
 
+        window_bucket = "12H" if hours_out <= 12 else "24H"
+        active_pred_rows.append({
+            "alert_key": alert_key,
+            "match_id": str(row.get("match_id")),
+            "home_team": row.get("home_team"),
+            "away_team": row.get("away_team"),
+            "commence_time": ct.isoformat(),
+            "window_bucket": window_bucket,
+            "outcome_name": row.get("outcome_name"),
+            "point": float(point),
+            "odds": float(odds),
+            "win_pct": float(stat["win_pct"]),
+            "wins": int(stat["wins"]),
+            "losses": int(stat["losses"]),
+            "updated_at": now.isoformat(),
+        })
         item = {
             "alert_key": alert_key,
             "match": f"{row.get('home_team')} vs {row.get('away_team')}",
@@ -166,6 +183,15 @@ def main() -> int:
         else:
             fresh_24h.append(item)
         new_alert_rows.append({"alert_key": alert_key, "payload": json.dumps(item)})
+
+    # Keep pattern_predictions table synced for the UI dashboard
+    try:
+        sb.table("pattern_predictions").delete().lt("commence_time", now.isoformat()).execute()
+        if active_pred_rows:
+            sb.table("pattern_predictions").upsert(active_pred_rows, on_conflict="alert_key").execute()
+            print(f"Synced {len(active_pred_rows)} active 12H/24H predictions to pattern_predictions.")
+    except Exception as exc:
+        print(f"Note: create pattern_predictions table in Supabase ({exc}).")
 
     if not new_alert_rows:
         print("No new 12H/24H pattern alerts to dispatch.")
