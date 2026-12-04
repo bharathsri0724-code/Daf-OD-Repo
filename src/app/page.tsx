@@ -1122,8 +1122,8 @@ export default function SportsbookTerminalPage() {
   return (
     <div className={canvasBg}>
       <header className="border-b border-[#cbd5e1] bg-[#f8fafc] px-5 py-3 flex flex-col gap-2.5 shadow-2xs">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-3">
+          <div className="flex items-center gap-3 justify-self-start">
             <div className="h-9 w-9 rounded-xl bg-neutral-900 text-white flex items-center justify-center font-mono font-bold text-xs">
               DQ
             </div>
@@ -1132,11 +1132,11 @@ export default function SportsbookTerminalPage() {
                 DREAM QUANTAM TERMINAL
               </div>
               <div className="text-[11px] text-neutral-600">
-                Dafabet Totals, Live Feed & Match Results •{" "}
+                Dafabet Totals, Live Feed & Match Results ?{" "}
                 <span className="text-emerald-700 font-mono font-bold tabular-nums">
                   {gradedOutcomes.length} Settled
                 </span>{" "}
-                •{" "}
+                ?{" "}
                 <span className="text-neutral-900 font-mono font-bold tabular-nums">
                   {finishedMatchCount} Results
                 </span>
@@ -1144,7 +1144,17 @@ export default function SportsbookTerminalPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="justify-self-center flex items-center justify-center">
+            <div className="h-12 w-28 rounded-xl bg-[#071521] border border-amber-400/70 shadow-xs overflow-hidden flex items-center justify-center">
+              <img
+                src="/bb-logo.jpg"
+                alt="BB Crest Logo"
+                className="w-full h-full object-cover scale-125 -translate-y-1.5"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 justify-self-end flex-wrap">
             <button
               onClick={() => setAutoSync((v) => !v)}
               className={`h-8 px-3 rounded-xl border text-xs font-mono font-semibold inline-flex items-center transition ${
