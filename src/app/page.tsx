@@ -315,6 +315,9 @@ function CollapsibleCalendarPicker({
           onClick={() => setIsOpen((v) => !v)}
           className="flex items-center justify-between w-full text-left text-xs font-bold text-slate-900"
         >
+          <span>Calendar & Dates</span>
+          <span>{isOpen ? "Hide ?" : "Expand ?"}</span>
+        </button>
           </div>
             </div>
           </div>
