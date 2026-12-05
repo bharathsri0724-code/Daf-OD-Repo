@@ -1355,7 +1355,7 @@ const latestTickMs = useMemo(() => {
 
   return (
     <div className={canvasBg}>
-      <header className="border-b border-[#cbd5e1] bg-[#f8fafc] px-5 py-3 flex flex-col gap-1.5.5 shadow-2xs">
+      <header className="border-b border-[#cbd5e1] bg-[#f8fafc] px-5 py-1.5 flex flex-col gap-1.5.5 shadow-2xs">
         <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-3">
           <div className="flex items-center gap-3 justify-self-start">
             <div className="h-9 w-9 rounded-xl bg-neutral-900 text-white flex items-center justify-center font-mono font-bold text-[11px]">
@@ -1405,7 +1405,7 @@ const latestTickMs = useMemo(() => {
             <button
               type="button"
               onClick={() => void downloadOddsHistoryCsv()}
-              className="h-8 inline-flex items-center whitespace-nowrap shrink-0 px-2 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-neutral-800 border border-[#cbd5e1] shadow-2xs cursor-pointer"
+              className="py-0.5 inline-flex items-center whitespace-nowrap shrink-0 px-2 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-neutral-800 border border-[#cbd5e1] shadow-2xs cursor-pointer text-[10px]"
               title="Download full Dafabet odds history CSV"
             >
               Odds CSV
@@ -1413,21 +1413,21 @@ const latestTickMs = useMemo(() => {
             <button
               type="button"
               onClick={() => void downloadSettledResultsCsv()}
-              className="h-8 inline-flex items-center whitespace-nowrap shrink-0 px-2 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-emerald-900 border border-emerald-300 shadow-2xs cursor-pointer"
+              className="py-0.5 inline-flex items-center whitespace-nowrap shrink-0 px-2 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-emerald-900 border border-emerald-300 shadow-2xs cursor-pointer text-[10px]"
               title="Download graded match results & line outcomes CSV"
             >
               Results CSV
             </button>
             <button
               onClick={fetchMarketData}
-              className="h-8 inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2 text-[11px] font-semibold text-neutral-900 transition"
+              className="py-0.5 inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2 text-[11px] font-semibold text-neutral-900 transition text-[10px] whitespace-nowrap leading-tight"
             >
               <IconRefresh spinning={loadingData} />
               Sync
             </button>
             <button
               onClick={handleLogout}
-              className="h-8 inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 px-2 text-[11px] font-semibold transition"
+              className="py-0.5 inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 px-2 text-[11px] font-semibold transition text-[10px] whitespace-nowrap leading-tight"
             >
               <IconLogout />
               Logout
@@ -1437,7 +1437,7 @@ const latestTickMs = useMemo(() => {
 
         {/* Evenly aligned second row */}
         <div className="flex items-center justify-between gap-1.5 flex-nowrap pt-1 border-t border-[#e2e8f0]">
-          <div className="flex items-center gap-1 rounded-xl bg-[#eef2f6] border border-[#cbd5e1] p-1">
+          <div className="flex items-center gap-1 rounded-xl bg-[#eef2f6] border border-[#cbd5e1] p-0.5 text-[10px] whitespace-nowrap leading-tight">
             <button
               onClick={() => setActiveTab("MARKETS")}
               className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
@@ -1477,22 +1477,22 @@ const latestTickMs = useMemo(() => {
           </div>
 
           <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums flex-nowrap">
-            <div className="h-7 px-2 rounded-full bg-rose-50 border border-rose-300 text-rose-800 inline-flex items-center gap-1">
+            <div className="py-0.5 px-2 rounded-full bg-rose-50 border border-rose-300 text-rose-800 inline-flex items-center gap-1 text-[10px] whitespace-nowrap leading-tight">
               <span>Live</span>
-              <span className="font-bold">{liveMatchCount}</span>
+              <span className="font-bold text-[10px] whitespace-nowrap leading-tight">{liveMatchCount}</span>
             </div>
-            <div className="h-7 px-3 rounded-full bg-white border border-[#cbd5e1] text-neutral-800 inline-flex items-center gap-1">
+            <div className="py-0.5 px-2 rounded-full bg-white border border-[#cbd5e1] text-neutral-800 inline-flex items-center gap-1 text-[10px] whitespace-nowrap leading-tight">
               <span>Lines</span>
-              <span className="font-bold text-neutral-950">{filteredLines.length}</span>
+              <span className="font-bold text-neutral-950 text-[10px] whitespace-nowrap leading-tight">{filteredLines.length}</span>
             </div>
-            <div className="h-7 px-2 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 inline-flex items-center gap-1">
+            <div className="py-0.5 px-2 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 inline-flex items-center gap-1 text-[10px] whitespace-nowrap leading-tight">
               <span>Steam</span>
-              <span className="font-bold">{steamCount}</span>
+              <span className="font-bold text-[10px] whitespace-nowrap leading-tight">{steamCount}</span>
             </div>
             {hitRatePct !== null && (
-              <div className="h-7 px-2 rounded-full bg-[#eef2f6] border border-[#cbd5e1] text-neutral-900 inline-flex items-center gap-1">
+              <div className="py-0.5 px-2 rounded-full bg-[#eef2f6] border border-[#cbd5e1] text-neutral-900 inline-flex items-center gap-1 text-[10px] whitespace-nowrap leading-tight">
                 <span>Hit Rate</span>
-                <span className="font-bold text-emerald-700">
+                <span className="font-bold text-emerald-700 text-[10px] whitespace-nowrap leading-tight">
                   {hitRatePct}% ({settledWins}/{settledNonPushLines.length})
                 </span>
               </div>
