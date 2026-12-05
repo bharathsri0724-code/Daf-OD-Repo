@@ -38,7 +38,12 @@ def mark_cleanup_ran_today() -> None:
 
 
 def main() -> int:
-    c_code = run_step("dafabet_auto_runner.py")
+    mode = os.getenv("PIPELINE_MODE", "full").strip().lower()
+    if mode == "grade_only":
+        print("[MODE: grade_only] Skipping dafabet_auto_runner.py scraper step.", flush=True)
+        c_code = 0
+    else:
+        c_code = run_step("dafabet_auto_runner.py")
     g_code = run_step("dafabet_grader.py")
 
     cl_code = 0
