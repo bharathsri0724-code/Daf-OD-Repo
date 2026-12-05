@@ -743,18 +743,32 @@ export default function SportsbookTerminalPage() {
     dispatching: boolean;
     feedback: string;
     actionsUrl: string;
-    latestRun: {
+    avgDurationSec: number | null;
+    recentRuns: Array<{
+      id: number;
       runNumber: number;
       status: string;
       conclusion: string | null;
       updatedAt: string;
       htmlUrl: string;
+      durationSec: number | null;
+    }>;
+    latestRun: {
+      id: number;
+      runNumber: number;
+      status: string;
+      conclusion: string | null;
+      updatedAt: string;
+      htmlUrl: string;
+      durationSec: number | null;
     } | null;
   }>({
     loading: false,
     dispatching: false,
     feedback: "",
     actionsUrl: "https://github.com/bharathsri0724-code/Daf-OD-Repo/actions/workflows/dafabet-24x7-pipeline.yml",
+    avgDurationSec: null,
+    recentRuns: [],
     latestRun: null,
   });
 
@@ -767,6 +781,8 @@ export default function SportsbookTerminalPage() {
         ...prev,
         loading: false,
         actionsUrl: data.actionsUrl || prev.actionsUrl,
+        avgDurationSec: typeof data.avgDurationSec === "number" ? data.avgDurationSec : null,
+        recentRuns: Array.isArray(data.recentRuns) ? data.recentRuns : [],
         latestRun: data.latestRun || null,
         feedback: data.ok ? "" : (data.error || ""),
       }));
@@ -775,10 +791,14 @@ export default function SportsbookTerminalPage() {
     }
   };
 
-  const triggerGithubPipeline = async () => {
+  const triggerGithubPipeline = async (opts?: { action?: "dispatch" | "rerun"; mode?: "full" | "grade_only"; runId?: number }) => {
     setGhaStatus((prev) => ({ ...prev, dispatching: true, feedback: "" }));
     try {
-      const res = await fetch("/api/github-actions", { method: "POST" });
+      const res = await fetch("/api/github-actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(opts || { action: "dispatch", mode: "full" }),
+      });
       const data = await res.json();
       setGhaStatus((prev) => ({
         ...prev,
@@ -788,7 +808,6 @@ export default function SportsbookTerminalPage() {
       if (data.ok) {
         window.setTimeout(() => {
           void fetchGithubActionsStatus();
-      void fetchTelegramStatus();
         }, 3000);
       }
     } catch {
@@ -1776,16 +1795,50 @@ const latestTickMs = useMemo(() => {
                         {ghaStatus.latestRun
                           ? `Run #${ghaStatus.latestRun.runNumber}`
                           : "Hourly Odds & Grader"}
+                        {ghaStatus.avgDurationSec !== null
+                          ? ` ? Avg ${Math.floor(ghaStatus.avgDurationSec / 60)}m${ghaStatus.avgDurationSec % 60}s`
+                          : ""}
                       </span>
-                      <span>
-                        {ghaStatus.latestRun?.updatedAt
-                          ? new Date(ghaStatus.latestRun.updatedAt).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
-                          : "Cron :00"}
-                      </span>
+                      <a
+                        href={ghaStatus.latestRun?.htmlUrl || ghaStatus.actionsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[10px] font-bold text-neutral-900 underline hover:text-amber-700"
+                      >
+                        Logs ?
+                      </a>
                     </div>
+
+                    {/* Last 5 Runs Mini-Strip */}
+                    {ghaStatus.recentRuns.length > 0 && (
+                      <div className="flex items-center justify-between gap-1 pt-0.5">
+                        <span className="text-[9px] font-mono uppercase text-neutral-500">Last 5:</span>
+                        <div className="flex items-center gap-1">
+                          {ghaStatus.recentRuns.slice(0, 5).map((r) => {
+                            const ok = r.conclusion === "success";
+                            const active = r.status !== "completed";
+                            return (
+                              <a
+                                key={r.id}
+                                href={r.htmlUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={`#${r.runNumber}: ${active ? r.status : r.conclusion || "done"}`}
+                                className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${
+                                  active
+                                    ? "bg-amber-100 text-amber-900"
+                                    : ok
+                                    ? "bg-emerald-100 text-emerald-900"
+                                    : "bg-rose-100 text-rose-800"
+                                }`}
+                              >
+                                {active ? "?" : ok ? "?" : "?"}
+                              </a>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                     {ghaStatus.feedback && (
                       <div className="text-[10px] font-mono text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
@@ -1797,19 +1850,36 @@ const latestTickMs = useMemo(() => {
                       <button
                         type="button"
                         disabled={ghaStatus.dispatching}
-                        onClick={() => void triggerGithubPipeline()}
+                        onClick={() => void triggerGithubPipeline({ action: "dispatch", mode: "full" })}
                         className="py-1.5 px-2 rounded-lg bg-[#0b1118] hover:bg-[#15202e] disabled:opacity-60 text-emerald-300 border border-emerald-400/40 text-[10px] font-bold transition cursor-pointer text-center"
                       >
-                        {ghaStatus.dispatching ? "Starting..." : "? Run Pipeline"}
+                        {ghaStatus.dispatching ? "Starting..." : "? Full Run"}
                       </button>
-                      <a
-                        href={ghaStatus.latestRun?.htmlUrl || ghaStatus.actionsUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="py-1.5 px-2 rounded-lg bg-white hover:bg-neutral-50 text-neutral-900 border border-[#cbd5e1] text-[10px] font-bold transition text-center"
-                      >
-                        View Logs ?
-                      </a>
+
+                      {ghaStatus.latestRun?.conclusion === "failure" ? (
+                        <button
+                          type="button"
+                          disabled={ghaStatus.dispatching}
+                          onClick={() =>
+                            void triggerGithubPipeline({
+                              action: "rerun",
+                              runId: ghaStatus.latestRun?.id,
+                            })
+                          }
+                          className="py-1.5 px-2 rounded-lg bg-rose-50 hover:bg-rose-100 disabled:opacity-60 text-rose-800 border border-rose-300 text-[10px] font-bold transition cursor-pointer text-center"
+                        >
+                          ? Re-Run Failed
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={ghaStatus.dispatching}
+                          onClick={() => void triggerGithubPipeline({ action: "dispatch", mode: "grade_only" })}
+                          className="py-1.5 px-2 rounded-lg bg-white hover:bg-neutral-50 disabled:opacity-60 text-neutral-900 border border-[#cbd5e1] text-[10px] font-bold transition cursor-pointer text-center"
+                        >
+                          ? Grade Only
+                        </button>
+                      )}
                     </div>
                   </div>
 
