@@ -697,7 +697,7 @@ export default function SportsbookTerminalPage() {
   const [unitBankroll, setUnitBankroll] = useState<number>(25000);
   const [steamChime, setSteamChime] = useState<boolean>(false);
   const [copiedSignals, setCopiedSignals] = useState<boolean>(false);
-  const [themeMode, setThemeMode] = useState<"light" | "dark">("dark");
+  const [themeMode, setThemeMode] = useState<"light" | "dark">("light");
   const [signalGuard, setSignalGuard] = useState<{
     minWinPct: number;
     minSample: number;
