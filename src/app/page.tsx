@@ -3176,7 +3176,14 @@ const latestTickMs = useMemo(() => {
                     <button
                       key={`top-live-${sp.id}`}
                       type="button"
-                      onClick={() => setSelectedSport(sp.id)}
+                      onClick={() => {
+                        setSelectedSport(sp.id);
+                        if (activeTab === "IN_PLAY") {
+                          setIsInPlayCollapsed(false);
+                        } else {
+                          setIsLiveFeedCollapsed(false);
+                        }
+                      }}
                       className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border transition whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
                         isActive
                           ? "bg-neutral-900 text-white border-neutral-950 shadow-2xs"
