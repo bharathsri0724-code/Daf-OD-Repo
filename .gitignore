@@ -3,3 +3,6 @@
 .env*
 __pycache__/
 *.pyc
+# Local data & UI concept reference
+data/
+Odds Prediction App – UI Concept.pdf
