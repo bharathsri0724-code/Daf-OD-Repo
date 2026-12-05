@@ -3448,6 +3448,18 @@ const latestTickMs = useMemo(() => {
                 .replace(/[^a-z0-9]+/g, " ")
                 .trim();
 
+            const extractScoreMeta = (raw: unknown) => {
+              const rec = (raw || {}) as Record<string, unknown>;
+              const matchId = String(rec.matchId ?? rec.match_id ?? rec.id ?? "").trim();
+              const clock = String(
+                rec.clock ?? rec.minute ?? rec.elapsed ?? rec.statusText ?? rec.status ?? ""
+              ).trim();
+              const score = String(
+                rec.score ?? rec.scoreline ?? rec.currentScore ?? rec.ft_score ?? ""
+              ).trim();
+              return { matchId, clock: clock || "LIVE", score: score || null };
+            };
+
             const getLiveClockAndScore = (
               matchId?: string | number | null,
               homeTeam?: string | null,
@@ -3457,7 +3469,7 @@ const latestTickMs = useMemo(() => {
               const hNorm = normTeam(homeTeam);
               const aNorm = normTeam(awayTeam);
 
-              let found: { score?: string; clock?: string; statusText?: string } | null = null;
+              let found: unknown = null;
               if (mid && liveScoreByMatchId.has(mid)) {
                 found = liveScoreByMatchId.get(mid) || null;
               }
@@ -3465,12 +3477,13 @@ const latestTickMs = useMemo(() => {
                 for (const sc of activeLiveScoresList) {
                   const sh = normTeam(sc.homeTeam);
                   const sa = normTeam(sc.awayTeam);
+                  const scMeta = extractScoreMeta(sc);
                   if (
                     (hNorm &&
                       aNorm &&
                       ((sh.includes(hNorm) && sa.includes(aNorm)) ||
                         (hNorm.includes(sh) && aNorm.includes(sa)))) ||
-                    (mid && sc.matchId && String(sc.matchId) === mid)
+                    (mid && scMeta.matchId && scMeta.matchId === mid)
                   ) {
                     found = sc;
                     break;
@@ -3478,9 +3491,8 @@ const latestTickMs = useMemo(() => {
                 }
               }
               if (!found) return { clock: null, score: null };
-              const clock = String(found.clock || found.statusText || "").trim() || "LIVE";
-              const score = String(found.score || "").trim() || null;
-              return { clock, score };
+              const meta = extractScoreMeta(found);
+              return { clock: meta.clock, score: meta.score };
             };
 
             // 1. Deduplicate liveTrackerItems to 1 entry per unique match (highest edge / best line first)
@@ -3563,16 +3575,18 @@ const latestTickMs = useMemo(() => {
 
             for (let idx = 0; idx < activeLiveScoresList.length; idx++) {
               const sc = activeLiveScoresList[idx];
+              const scRec = sc as unknown as Record<string, unknown>;
               const pairKey = `${normTeam(sc.homeTeam)}__${normTeam(sc.awayTeam)}`;
               if (seenPairs.has(pairKey)) continue;
               seenPairs.add(pairKey);
               const sp = resolveItemSport(
-                (sc as { sport?: string }).sport,
+                String(scRec.sport ?? ""),
                 sc.leagueName,
                 sc.homeTeam,
                 sc.awayTeam
               );
-              const sid = String(sc.matchId || `${pairKey}-${idx}`);
+              const meta = extractScoreMeta(sc);
+              const sid = meta.matchId || `${pairKey}-${idx}`;
               allUniqueGames.push({
                 id: sid,
                 matchId: sid,
@@ -3585,8 +3599,8 @@ const latestTickMs = useMemo(() => {
                 odds: 0,
                 point: 2.5,
                 edgePct: 0,
-                clock: String(sc.clock || sc.statusText || "LIVE").trim(),
-                score: String(sc.score || "").trim() || null,
+                clock: meta.clock,
+                score: meta.score,
               });
             }
 
