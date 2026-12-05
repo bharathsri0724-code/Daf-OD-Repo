@@ -64,6 +64,68 @@ def send_email(subject: str, body: str) -> bool:
     return True
 
 
+
+def is_six_hour_digest_slot(now_utc: datetime) -> bool:
+    force_flag = os.getenv("FORCE_6H_SLATE", "0").strip() == "1"
+    # Runs at 00:00, 06:00, 12:00, 18:00 UTC (within first 25 mins of the hour)
+    return force_flag or (now_utc.hour % 6 == 0 and now_utc.minute < 25)
+
+
+def build_six_hour_all_games_message(
+    now_utc: datetime,
+    all_upcoming_rows: list[dict],
+    winning_sigs: dict[str, dict[str, float]],
+) -> str:
+    qualified_lines = []
+    other_lines = []
+
+    for row in all_upcoming_rows:
+        ct_raw = row.get("commence_time")
+        point = row.get("point")
+        odds = float(row.get("odds") or 0)
+        if not ct_raw or point is None or odds <= 1.0:
+            continue
+        ct = datetime.fromisoformat(str(ct_raw).replace("Z", "+00:00"))
+        hours_out = (ct - now_utc).total_seconds() / 3600.0
+        if hours_out <= 0 or hours_out > 24:
+            continue
+
+        key = sig_key(row.get("outcome_name", "Over"), float(point), odds)
+        stat = winning_sigs.get(key)
+        match_lbl = f"{row.get('home_team')} vs {row.get('away_team')}"
+        pick_lbl = f"{row.get('outcome_name')} {point} @ {odds:.2f}"
+
+        if stat:
+            qualified_lines.append(
+                f"? {match_lbl} ? <b>{pick_lbl}</b> ({stat['win_pct']}% | {int(stat['wins'])}W-{int(stat['losses'])}L | {round(hours_out, 1)}h)"
+            )
+        else:
+            other_lines.append(
+                f"? {match_lbl} ? {pick_lbl} ({round(hours_out, 1)}h)"
+            )
+
+    total_games = len(qualified_lines) + len(other_lines)
+    if total_games == 0:
+        return ""
+
+    slot_tag = now_utc.strftime("%Y-%m-%d %H:00 UTC")
+    out = [f"<b>DREAM QUANTAM ? 6H FULL SLATE ({slot_tag})</b>", f"Total 24H Matches Scanned: <b>{total_games}</b>"]
+
+    if qualified_lines:
+        out.append(f"
+<b>Rule-Qualified Matches ({len(qualified_lines)}):</b>")
+        out.extend(qualified_lines[:12])
+
+    if other_lines:
+        out.append(f"
+<b>All Other Upcoming Matches ({len(other_lines)}):</b>")
+        out.extend(other_lines[:25])
+        if len(other_lines) > 25:
+            out.append(f"<i>...and {len(other_lines) - 25} more matches in 24H window</i>")
+
+    return "\n".join(out)
+
+
 def main() -> int:
     if not SUPABASE_URL or not SUPABASE_KEY:
         print("Missing Supabase credentials; skipping notifications.")
@@ -192,6 +254,20 @@ def main() -> int:
             print(f"Synced {len(active_pred_rows)} active 12H/24H predictions to pattern_predictions.")
     except Exception as exc:
         print(f"Note: create pattern_predictions table in Supabase ({exc}).")
+
+    if is_six_hour_digest_slot(now):
+        slate_key = f"6h_slate|{now.strftime('%Y-%m-%d|%H')}"
+        if slate_key not in already_sent:
+            slate_msg = build_six_hour_all_games_message(now, upcoming_res.data or [], winning_sigs)
+            if slate_msg and send_telegram(slate_msg):
+                print(f"Dispatched 6-hour full upcoming slate ({slate_key}).")
+                try:
+                    sb.table("sent_prediction_alerts").upsert(
+                        [{"alert_key": slate_key, "payload": json.dumps({"slot": slate_key})}],
+                        on_conflict="alert_key",
+                    ).execute()
+                except Exception:
+                    pass
 
     if not new_alert_rows:
         print("No new 12H/24H pattern alerts to dispatch.")
