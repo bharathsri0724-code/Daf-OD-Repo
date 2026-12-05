@@ -1183,6 +1183,12 @@ function matchesSelectedMarket(
 
 function detectSport(rawSport?: string | null, rawLeague?: string | null): SportFilter {
   const s = `${rawSport || ""} ${rawLeague || ""}`.toLowerCase();
+  if (s.includes("simulated reality") || s.includes("virtual cricket") || s.includes("electronic league") || /\bsrl\b/.test(s)) {
+    return "FOOTBALL";
+  }
+  if (s.includes("[cricket]")) {
+    return "CRICKET";
+  }
   if (s.includes("table tennis") || /\btt\b/.test(s) || s.includes("setka") || s.includes("liga pro")) {
     return "TABLE_TENNIS";
   }
