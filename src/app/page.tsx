@@ -650,6 +650,68 @@ export default function SportsbookTerminalPage() {
   const [steamChime, setSteamChime] = useState<boolean>(false);
   const [copiedSignals, setCopiedSignals] = useState<boolean>(false);
   const [themeMode, setThemeMode] = useState<"light" | "dark">("dark");
+  const [ghaStatus, setGhaStatus] = useState<{
+    loading: boolean;
+    dispatching: boolean;
+    feedback: string;
+    actionsUrl: string;
+    latestRun: {
+      runNumber: number;
+      status: string;
+      conclusion: string | null;
+      updatedAt: string;
+      htmlUrl: string;
+    } | null;
+  }>({
+    loading: false,
+    dispatching: false,
+    feedback: "",
+    actionsUrl: "https://github.com/bharathsri0724-code/Daf-OD-Repo/actions/workflows/dafabet-24x7-pipeline.yml",
+    latestRun: null,
+  });
+
+  const fetchGithubActionsStatus = async () => {
+    setGhaStatus((prev) => ({ ...prev, loading: true }));
+    try {
+      const res = await fetch("/api/github-actions", { cache: "no-store" });
+      const data = await res.json();
+      setGhaStatus((prev) => ({
+        ...prev,
+        loading: false,
+        actionsUrl: data.actionsUrl || prev.actionsUrl,
+        latestRun: data.latestRun || null,
+        feedback: data.ok ? "" : (data.error || ""),
+      }));
+    } catch {
+      setGhaStatus((prev) => ({ ...prev, loading: false, feedback: "Unable to reach Actions API" }));
+    }
+  };
+
+  const triggerGithubPipeline = async () => {
+    setGhaStatus((prev) => ({ ...prev, dispatching: true, feedback: "" }));
+    try {
+      const res = await fetch("/api/github-actions", { method: "POST" });
+      const data = await res.json();
+      setGhaStatus((prev) => ({
+        ...prev,
+        dispatching: false,
+        feedback: data.message || (data.ok ? "Pipeline dispatched!" : "Trigger failed"),
+      }));
+      if (data.ok) {
+        window.setTimeout(() => {
+          void fetchGithubActionsStatus();
+        }, 3000);
+      }
+    } catch {
+      setGhaStatus((prev) => ({ ...prev, dispatching: false, feedback: "Network error triggering run" }));
+    }
+  };
+
+  useEffect(() => {
+    if (profileMenuOpen) {
+      void fetchGithubActionsStatus();
+    }
+  }, [profileMenuOpen]);
 
   useEffect(() => {
     try {
@@ -1578,6 +1640,88 @@ const latestTickMs = useMemo(() => {
                     >
                       {copiedSignals ? "✓ Copied 12H/24H Signals" : "Copy 12H/24H Signals"}
                     </button>
+                  </div>
+
+                  {/* GitHub Actions 24x7 Pipeline Card */}
+                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-700">
+                        GitHub Actions &bull; 24x7 Cron
+                      </span>
+                      {(() => {
+                        const run = ghaStatus.latestRun;
+                        if (ghaStatus.loading && !run) {
+                          return (
+                            <span className="px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 text-[10px] font-mono font-bold">
+                              CHECKING...
+                            </span>
+                          );
+                        }
+                        if (!run) {
+                          return (
+                            <span className="px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 text-[10px] font-mono font-bold">
+                              NO RUNS
+                            </span>
+                          );
+                        }
+                        const isSuccess = run.conclusion === "success";
+                        const isRunning = run.status !== "completed";
+                        return (
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
+                              isRunning
+                                ? "bg-amber-100 text-amber-900"
+                                : isSuccess
+                                ? "bg-emerald-100 text-emerald-900"
+                                : "bg-rose-100 text-rose-800"
+                            }`}
+                          >
+                            {isRunning ? run.status : run.conclusion || "DONE"}
+                          </span>
+                        );
+                      })()}
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-600">
+                      <span>
+                        {ghaStatus.latestRun
+                          ? `Run #${ghaStatus.latestRun.runNumber}`
+                          : "Hourly Odds & Grader"}
+                      </span>
+                      <span>
+                        {ghaStatus.latestRun?.updatedAt
+                          ? new Date(ghaStatus.latestRun.updatedAt).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })
+                          : "Cron :00"}
+                      </span>
+                    </div>
+
+                    {ghaStatus.feedback && (
+                      <div className="text-[10px] font-mono text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+                        {ghaStatus.feedback}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        disabled={ghaStatus.dispatching}
+                        onClick={() => void triggerGithubPipeline()}
+                        className="py-1.5 px-2 rounded-lg bg-[#0b1118] hover:bg-[#15202e] disabled:opacity-60 text-emerald-300 border border-emerald-400/40 text-[10px] font-bold transition cursor-pointer text-center"
+                      >
+                        {ghaStatus.dispatching ? "Starting..." : "? Run Pipeline"}
+                      </button>
+                      <a
+                        href={ghaStatus.latestRun?.htmlUrl || ghaStatus.actionsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="py-1.5 px-2 rounded-lg bg-white hover:bg-neutral-50 text-neutral-900 border border-[#cbd5e1] text-[10px] font-bold transition text-center"
+                      >
+                        View Logs ?
+                      </a>
+                    </div>
                   </div>
 
                   {/* Unique Feature 2: Quick Terminal Modes */}
