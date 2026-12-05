@@ -681,6 +681,38 @@ export default function SportsbookTerminalPage() {
   const [aliasFromInput, setAliasFromInput] = useState("");
   const [aliasToInput, setAliasToInput] = useState("");
   const [aliasCopied, setAliasCopied] = useState(false);
+  const [contactNote, setContactNote] = useState("");
+  const [contactSending, setContactSending] = useState(false);
+  const [contactStatus, setContactStatus] = useState("");
+
+  const handleSendSupportNote = async () => {
+    const msg = contactNote.trim();
+    if (!msg) return;
+    setContactSending(true);
+    setContactStatus("");
+    try {
+      const res = await fetch("/api/telegram/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "signals",
+          payload: `?? Dream Quantum Terminal ? Support / Note\n\n${msg}`,
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setContactNote("");
+        setContactStatus("Sent to Telegram!");
+        window.setTimeout(() => setContactStatus(""), 3000);
+      } else {
+        setContactStatus(data.message || "Send failed");
+      }
+    } catch {
+      setContactStatus("Network error");
+    } finally {
+      setContactSending(false);
+    }
+  };
 
   useEffect(() => {
     try {
