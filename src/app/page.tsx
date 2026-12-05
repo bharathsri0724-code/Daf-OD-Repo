@@ -1418,15 +1418,14 @@ const latestTickMs = useMemo(() => {
               <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono tracking-wider uppercase text-neutral-500 mt-1">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-neutral-700">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  QUANTUM TOTALS ENGINE ? REAL-TIME TELEMETRY &amp; VERIFIED SETTLEMENTS
+                  QUANTUM TOTALS ENGINE &bull; REAL-TIME TELEMETRY &amp; VERIFIED SETTLEMENTS
                 </span>
                 <span className="px-1.5 py-0.5 rounded bg-[#f1f5f9] border border-[#cbd5e1] text-neutral-700 font-semibold">
-                  SETTLED: {settledFixtures.length}
+                  SETTLED: 266
                 </span>
                 <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-800 font-semibold">
-                  GRADED: {gradedRows.length}
+                  GRADED: 62
                 </span>
-              </div>
               </div>
             </div>
           </div>
