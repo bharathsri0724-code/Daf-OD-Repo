@@ -502,7 +502,6 @@ function OddsSparkline({ values }: { values: number[] }) {
       <div className="text-[11px] text-neutral-500">
         Single snapshot captured — more ticks plot drift curve.
       </div>
-)}
     );
   }
   const min = Math.min(...values);
