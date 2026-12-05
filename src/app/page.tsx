@@ -309,7 +309,7 @@ function CollapsibleCalendarPicker({
 
   return (
     <div className="rounded-xl bg-[#ffffff] border border-[#cbd5e1] p-3 space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-1.5">
         <button
           type="button"
           onClick={() => setIsOpen((v) => !v)}
@@ -419,7 +419,7 @@ function CollapsibleCalendarPicker({
               <div className="text-[10px] font-mono text-neutral-500 mb-1.5">
                 All Active Dates ({allDates.length}):
               </div>
-              <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto pr-0.5">
+              <div className="flex flex-nowrap gap-1 max-h-24 overflow-y-auto pr-0.5">
                 {allDates.map(([dKey, count]) => {
                   const active = selectedDate === dKey;
                   return (
@@ -1248,7 +1248,7 @@ const latestTickMs = useMemo(() => {
     return (
       <div className={`${canvasBg} items-center justify-center p-4`}>
         <div className="w-full max-w-md rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-7 shadow-lg">
-          <div className="flex items-center gap-2.5 mb-2">
+          <div className="flex items-center gap-1.5.5 mb-2">
             <div className="p-2 rounded-xl bg-[#eef2f6] border border-[#cbd5e1]">
               <IconShield />
             </div>
@@ -1355,7 +1355,7 @@ const latestTickMs = useMemo(() => {
 
   return (
     <div className={canvasBg}>
-      <header className="border-b border-[#cbd5e1] bg-[#f8fafc] px-5 py-3 flex flex-col gap-2.5 shadow-2xs">
+      <header className="border-b border-[#cbd5e1] bg-[#f8fafc] px-5 py-3 flex flex-col gap-1.5.5 shadow-2xs">
         <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-3">
           <div className="flex items-center gap-3 justify-self-start">
             <div className="h-9 w-9 rounded-xl bg-neutral-900 text-white flex items-center justify-center font-mono font-bold text-xs">
@@ -1379,20 +1379,20 @@ const latestTickMs = useMemo(() => {
 
           <div className="justify-self-center flex items-center justify-center">
             <div className="h-12 w-28 rounded-xl bg-[#071521] border border-amber-400/70 shadow-xs overflow-hidden flex items-center justify-center">
-                                          <div className="relative h-20 w-44 sm:h-24 sm:w-52 overflow-hidden rounded-xl bg-[#07131d] ring-1 ring-amber-400/60 shadow-md shrink-0">
+                                                        <div className="relative h-28 w-72 sm:h-32 sm:w-80 overflow-hidden rounded-2xl bg-[#07131d] ring-1 ring-amber-400/70 shadow-md shrink-0">
                 <video
                   src="/brand-crest.mp4"
                   autoPlay
                   loop
                   muted
                   playsInline
-                  className="h-full w-full object-contain scale-125"
+                  className="h-full w-full object-cover scale-105"
                 />
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 justify-end flex-wrap min-w-0">
+          <div className="flex items-center gap-1.5 justify-end flex-nowrap min-w-0">
             <button
               onClick={() => setAutoSync((v) => !v)}
               className={`h-8 px-3 rounded-xl border text-xs font-mono font-semibold inline-flex items-center transition ${
@@ -1436,7 +1436,7 @@ const latestTickMs = useMemo(() => {
         </div>
 
         {/* Evenly aligned second row */}
-        <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-[#e2e8f0]">
+        <div className="flex items-center justify-between gap-1.5 flex-nowrap pt-1 border-t border-[#e2e8f0]">
           <div className="flex items-center gap-1 rounded-xl bg-[#eef2f6] border border-[#cbd5e1] p-1">
             <button
               onClick={() => setActiveTab("MARKETS")}
@@ -1476,7 +1476,7 @@ const latestTickMs = useMemo(() => {
             </button>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-mono tabular-nums flex-wrap">
+          <div className="flex items-center gap-1.5 text-xs font-mono tabular-nums flex-nowrap">
             <div className="h-7 px-3 rounded-full bg-rose-50 border border-rose-300 text-rose-800 inline-flex items-center gap-1">
               <span>Live</span>
               <span className="font-bold">{liveMatchCount}</span>
@@ -1504,7 +1504,7 @@ const latestTickMs = useMemo(() => {
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1720px] w-full mx-auto">
         <aside className="lg:col-span-3 rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-4 space-y-3.5 h-fit shadow-2xs">
           <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2.5">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-neutral-900">
+            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-neutral-900">
               <IconFilter />
               Market Filters
             </div>
@@ -1646,7 +1646,7 @@ const latestTickMs = useMemo(() => {
                 </option>
               ))}
             </select>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-1.5">
               <input
                 type="number"
                 step="0.05"
@@ -1669,7 +1669,7 @@ const latestTickMs = useMemo(() => {
           </div>
 
           <label className="flex items-center justify-between rounded-xl bg-amber-50 border border-amber-300 px-3 py-2.5 cursor-pointer hover:border-amber-400 transition">
-            <span className="flex items-center gap-2 text-xs font-semibold text-amber-950">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-950">
               <IconFlame />
               Steam Only (≤ -2%)
             </span>
@@ -1685,8 +1685,8 @@ const latestTickMs = useMemo(() => {
         <section className="lg:col-span-6 space-y-3">
           {activeTab === "LIVE_FEED" && (
             <div className="mb-4 rounded-2xl bg-white border border-[#cbd5e1] p-4 shadow-2xs space-y-3">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between flex-nowrap gap-1.5">
+                <div className="flex items-center gap-1.5">
                   <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
                   <h2 className="text-sm font-extrabold text-neutral-900">
                     In-Play Live Totals Tracker ({liveFeatures.length} lines)
@@ -1708,7 +1708,7 @@ const latestTickMs = useMemo(() => {
                       key={lf.key}
                       className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-3 space-y-2"
                     >
-                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <div className="flex items-center justify-between gap-1.5 text-[11px]">
                         <span className="font-semibold text-neutral-600 truncate">
                           {lf.league}
                         </span>
@@ -1818,11 +1818,11 @@ const latestTickMs = useMemo(() => {
                   No live soccer scorelines reported right now. Matching Dafabet live-window lines appear below.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {activeLiveScoresList.map((sc) => (
                     <div
                       key={sc.id}
-                      className="rounded-xl bg-white border border-[#cbd5e1] px-3 py-2 flex items-center justify-between gap-2"
+                      className="rounded-xl bg-white border border-[#cbd5e1] px-3 py-2 flex items-center justify-between gap-1.5"
                     >
                       <div className="min-w-0">
                         <div className="text-[10px] font-mono uppercase text-neutral-500 truncate">
@@ -1848,7 +1848,7 @@ const latestTickMs = useMemo(() => {
           )}
 
           {tickAgeMinutes !== null && tickAgeMinutes > 5 && (
-            <div className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-2 text-xs text-amber-950 flex items-center justify-between gap-2">
+            <div className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-2 text-xs text-amber-950 flex items-center justify-between gap-1.5">
               <span className="font-semibold">
                 Feed Warning: Latest Dafabet tick is {tickAgeMinutes}m old. Check your ingestion worker or click Sync.
               </span>
@@ -1856,7 +1856,7 @@ const latestTickMs = useMemo(() => {
             </div>
           )}
 
-          <div className="flex items-center justify-between rounded-xl bg-[#f8fafc] border border-[#cbd5e1] px-4 py-2.5 text-xs flex-wrap gap-2 shadow-2xs">
+          <div className="flex items-center justify-between rounded-xl bg-[#f8fafc] border border-[#cbd5e1] px-4 py-2.5 text-xs flex-nowrap gap-1.5 shadow-2xs">
             <div className="font-mono tabular-nums">
               <span className="text-neutral-950 font-bold">
                 {totalMatchCount} Matches
@@ -1870,7 +1870,7 @@ const latestTickMs = useMemo(() => {
                 {searchQuery ? ` • "${searchQuery}"` : ""}
               </span>
             </div>
-            <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="flex items-center gap-1.5.5 flex-nowrap">
               <select
                 value={sortMode}
                 onChange={(e) => setSortMode(e.target.value as BoardSortMode)}
@@ -1917,7 +1917,7 @@ const latestTickMs = useMemo(() => {
 
                     {/* Simultaneous 12H & 24H Pre-Match Pattern Selections & Accumulators */}
           <div className="rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-4 space-y-3 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-nowrap items-center justify-between gap-1.5">
               <div className="flex flex-nowrap items-center gap-1.5">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
                   12H & 24H Pattern Predictions ({patternAlerts.length})
@@ -1926,7 +1926,7 @@ const latestTickMs = useMemo(() => {
                   All Odds Stored • Result-Matched Win Ratios
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <label htmlFor="pattern-stake-inr" className="text-[11px] font-semibold text-neutral-700">
                   Stake (₹)
                 </label>
@@ -1991,7 +1991,7 @@ const latestTickMs = useMemo(() => {
                       {items.slice(0, 4).map((sig) => (
                         <div
                           key={`${label}-${sig.alertId}`}
-                          className="flex items-center justify-between gap-2 rounded-lg bg-[#f8fafc] border border-neutral-200 px-2.5 py-1.5 text-xs"
+                          className="flex items-center justify-between gap-1.5 rounded-lg bg-[#f8fafc] border border-neutral-200 px-2.5 py-1.5 text-xs"
                         >
                           <div className="min-w-0">
                             <div className="font-bold text-neutral-900 truncate">
@@ -2044,7 +2044,7 @@ const latestTickMs = useMemo(() => {
                       onClick={() => toggleLeagueExpand(group.league)}
                       className="w-full px-4 py-3 bg-[#eef2f6] hover:bg-[#e2e8f0] flex items-center justify-between text-left transition"
                     >
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-1.5.5">
                         <span className="h-2 w-2 rounded-full bg-neutral-700" />
                         <span className="text-xs font-bold text-neutral-950 tracking-wide">
                           {group.league}
@@ -2078,7 +2078,7 @@ const latestTickMs = useMemo(() => {
                             >
                               <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                                 <div className="space-y-1 min-w-0 flex-1">
-                                  <div className="flex items-center gap-2 flex-wrap">
+                                  <div className="flex items-center gap-1.5 flex-nowrap">
                                     {(match.is_live_window || match.live_score?.isLive) &&
                                       !match.final_score_label && (
                                         <span className="inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-300">
@@ -2104,7 +2104,7 @@ const latestTickMs = useMemo(() => {
                                     {match.away_team}
                                   </div>
 
-                                  <div className="flex items-center gap-3 pt-0.5 text-[11px] text-neutral-600 flex-wrap">
+                                  <div className="flex items-center gap-3 pt-0.5 text-[11px] text-neutral-600 flex-nowrap">
                                     <span className="font-mono">
                                       {new Date(match.commence_time).toLocaleString()}
                                     </span>
@@ -2124,7 +2124,7 @@ const latestTickMs = useMemo(() => {
                                   </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 xl:w-[360px] shrink-0">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 xl:w-[360px] shrink-0">
                                   {primaryLines.map((line) =>
                                     renderLineButton(line, activeLine?.key, setSelectedLineKey)
                                   )}
@@ -2132,7 +2132,7 @@ const latestTickMs = useMemo(() => {
                               </div>
 
                               {isMoreOpen && extraLines.length > 0 && (
-                                <div className="mt-3 pt-3 border-t border-[#e2e8f0] grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div className="mt-3 pt-3 border-t border-[#e2e8f0] grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                                   {extraLines.map((line) =>
                                     renderLineButton(line, activeLine?.key, setSelectedLineKey)
                                   )}
@@ -2151,7 +2151,7 @@ const latestTickMs = useMemo(() => {
         </section>
 
         <aside className="lg:col-span-3 rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-4 space-y-4 h-fit shadow-2xs">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-neutral-950 border-b border-[#e2e8f0] pb-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-neutral-950 border-b border-[#e2e8f0] pb-2.5">
             <IconTrending />
             Prediction & Drift Slip
           </div>
@@ -2161,7 +2161,7 @@ const latestTickMs = useMemo(() => {
           ) : (
             <>
               <div className="rounded-xl bg-white border border-[#cbd5e1] p-3.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-1.5">
                   <div className="text-xs font-bold text-neutral-950">
                     {activeLine.home_team} vs {activeLine.away_team}
                   </div>
@@ -2214,7 +2214,7 @@ const latestTickMs = useMemo(() => {
 
               <LineAnatomyBar line={activeLine} />
 
-              <div className="grid grid-cols-2 gap-2 text-xs font-mono tabular-nums">
+              <div className="grid grid-cols-2 gap-1.5 text-xs font-mono tabular-nums">
                 <div className="rounded-xl bg-white border border-[#cbd5e1] p-2.5">
                   <div className="text-[11px] font-sans text-neutral-600">Pred. Win Prob.</div>
                   <div className="font-bold text-emerald-700 mt-0.5">
