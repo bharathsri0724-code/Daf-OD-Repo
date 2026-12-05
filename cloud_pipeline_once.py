@@ -56,7 +56,15 @@ def main() -> int:
         if cl_code == 0 and os.getenv("CLEANUP_DRY_RUN", "0") != "1":
             mark_cleanup_ran_today()
 
-    n_code = run_step("notify_predictions.py")
+    if cleanup_script.exists() and os.getenv("DISABLE_DB_CLEANUP", "0") != "1":
+        dedup_args = ["--dedup-odds"]
+        if os.getenv("CLEANUP_DRY_RUN", "0") == "1":
+            dedup_args.append("--dry-run")
+        d_code = run_step("db_cleanup.py", dedup_args)
+        if d_code != 0:
+            cl_code = d_code
+
+        n_code = run_step("notify_predictions.py")
     return 0 if (c_code == 0 and g_code == 0 and cl_code == 0 and n_code == 0) else 1
 
 

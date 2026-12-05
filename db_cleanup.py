@@ -67,9 +67,68 @@ def prune_older_than(sb, table_name: str, date_cols: list[str], cutoff_iso: str,
     return matched
 
 
+
+
+def deduplicate_odds_rows(sb, table_name: str = "prematch_totals", dry_run: bool = False) -> int:
+    """Remove duplicate odds rows sharing (match_id, bookmaker, outcome_name, point, odds), keeping latest."""
+    try:
+        resp = sb.table(table_name).select("*").limit(5000).execute()
+    except Exception as exc:
+        print(f"  [skip] {table_name} dedup query failed: {exc}")
+        return 0
+
+    rows = resp.data or []
+    if not rows:
+        print(f"  [dedup] {table_name}: no rows found")
+        return 0
+
+    ts_col = next(
+        (c for c in ["captured_at", "fetched_at", "recorded_at", "created_at", "updated_at"] if c in rows[0]),
+        None,
+    )
+    pk_col = next((c for c in ["id", "row_id", "uuid"] if c in rows[0]), None)
+
+    seen_keep: dict[tuple, dict] = {}
+    dup_ids = []
+
+    def sort_key(r: dict):
+        t_val = str(r.get(ts_col) or "") if ts_col else ""
+        p_val = str(r.get(pk_col) or "") if pk_col else ""
+        return (t_val, p_val)
+
+    for r in sorted(rows, key=sort_key, reverse=True):
+        key = (
+            r.get("match_id"),
+            r.get("bookmaker"),
+            r.get("outcome_name"),
+            r.get("point"),
+            r.get("odds"),
+        )
+        if key not in seen_keep:
+            seen_keep[key] = r
+        elif pk_col and r.get(pk_col) is not None:
+            dup_ids.append(r.get(pk_col))
+
+    mode_label = "DRY-RUN" if dry_run else "DELETE"
+    print(f"  [{mode_label}] {table_name} duplicate odds rows found: {len(dup_ids)}")
+
+    if not dry_run and pk_col and dup_ids:
+        chunk_size = 100
+        deleted = 0
+        for i in range(0, len(dup_ids), chunk_size):
+            chunk = dup_ids[i : i + chunk_size]
+            sb.table(table_name).delete().in_(pk_col, chunk).execute()
+            deleted += len(chunk)
+        print(f"  [deleted] {table_name}: removed {deleted} duplicate odds row(s)")
+        return deleted
+
+    return len(dup_ids)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Prune stale high-volume rows while preserving results/win ratios.")
     parser.add_argument("--dry-run", action="store_true", help="Count matching rows without deleting.")
+    parser.add_argument("--dedup-odds", action="store_true", help="Delete duplicate odds rows in prematch_totals.")
     parser.add_argument(
         "--days",
         type=int,
@@ -103,6 +162,9 @@ def main() -> int:
         cutoff_iso,
         dry_run=dry_run,
     )
+
+    if args.dedup_odds or (os.getenv("DEDUP_ODDS", "1") == "1"):
+        deduplicate_odds_rows(sb, "prematch_totals", dry_run=dry_run)
 
     # NOTE: prematch_results and graded_line_outcomes are intentionally untouched to preserve win ratios.
     return 0
