@@ -676,6 +676,7 @@ export default function SportsbookTerminalPage() {
   const [liveScores, setLiveScores] = useState<LiveScoreItem[]>([]);
   const [expandedLeagues, setExpandedLeagues] = useState<Record<string, boolean>>({});
   const [expandedMatchIds, setExpandedMatchIds] = useState<Record<string, boolean>>({});
+  const [activeRunningGameId, setActiveRunningGameId] = useState<string | null>(null);
   const [loadingData, setLoadingData] = useState(false);
   const [autoSync, setAutoSync] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -3371,23 +3372,123 @@ const latestTickMs = useMemo(() => {
                     {activeTab === "IN_PLAY" ? "In-Play Live Matches" : "Live Feed Odds Tracker"} ({liveTrackerItems.length} lines)
                   </h2>
                 </div>
-          {(activeTab === "IN_PLAY" || activeTab === "LIVE_FEED") && (
-            <div className="mb-3 rounded-xl border border-emerald-500/30 bg-white/95 p-3 shadow-sm dark:bg-neutral-900/95">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                {(activeTab === "IN_PLAY" || activeTab === "LIVE_FEED") && (
-            <div className="mb-3 w-full rounded-xl border border-emerald-500/30 bg-white/95 p-3 shadow-sm dark:bg-neutral-900/95">
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200/80 pb-2 dark:border-neutral-800">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {([
-                    { id: "ALL", label: "ALL" },
-                    { id: "FOOTBALL", label: "Football" },
-                    { id: "CRICKET", label: "Cricket" },
-                    { id: "TENNIS", label: "Tennis" },
-                    { id: "BASKETBALL", label: "Basketball" },
-                    { id: "TABLE_TENNIS", label: "Table Tennis" },
-                    { id: "ICE_HOCKEY", label: "Ice Hockey" },
-                  ] as { id: SportFilter; label: string }[]).map((opt) => {
-                    const isActive = selectedSport === opt.id;
+          {(activeTab === "IN_PLAY" || activeTab === "LIVE_FEED") && (() => {
+            const filteredLiveGames = liveTrackerItems.filter((item) => {
+              const sp = resolveItemSport(
+                (item.lf as { sport?: string }).sport,
+                item.lf.league,
+                item.lf.home_team,
+                item.lf.away_team
+              );
+              if (selectedSport !== "ALL" && sp !== selectedSport) return false;
+              return matchesSelectedMarket(
+                selectedMarket,
+                (item.lf as { market_type?: string }).market_type,
+                item.lf.outcome_name,
+                item.lf.point
+              );
+            });
+
+            const fallbackScores =
+              filteredLiveGames.length === 0
+                ? activeLiveScoresList.filter((sc) => {
+                    const sp = resolveItemSport(
+                      (sc as { sport?: string }).sport,
+                      sc.leagueName,
+                      sc.homeTeam,
+                      sc.awayTeam
+                    );
+                    return selectedSport === "ALL" || sp === selectedSport;
+                  })
+                : [];
+
+            const totalCount =
+              filteredLiveGames.length > 0 ? filteredLiveGames.length : fallbackScores.length;
+
+            const resolvePredictionBadge = (edgePct: number, oddsVal: number) => {
+              if (edgePct <= -5 || oddsVal < 1.25) {
+                return { label: "Avoid", cls: "bg-rose-500/15 text-rose-700 dark:text-rose-300" };
+              }
+              if (edgePct >= 8) {
+                return { label: "Strong", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" };
+              }
+              if (edgePct >= 2) {
+                return { label: "Value", cls: "bg-sky-500/15 text-sky-700 dark:text-sky-300" };
+              }
+              return { label: "Hold", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300" };
+            };
+
+            const buildGameMarkets = (
+              sp: SportFilter,
+              matchId: string,
+              baseLineKey: string,
+              baseOdds: number,
+              basePoint: number,
+              baseEdge: number
+            ) => {
+              const sameMatchLines = allFeatures.filter((f) => f.match_id === matchId);
+              const sportMarketDefs = (SPORT_MARKETS[sp] || SPORT_MARKETS.ALL).filter(
+                (m) => m.id !== "ALL"
+              );
+
+              return sportMarketDefs.map((mDef, mIdx) => {
+                const matchedFeature = sameMatchLines.find((f) =>
+                  matchesSelectedMarket(
+                    mDef.id,
+                    (f as { market_type?: string }).market_type,
+                    f.outcome_name,
+                    f.point
+                  )
+                );
+                const odds = matchedFeature
+                  ? Number(matchedFeature.curr_odds)
+                  : Number(Math.max(1.25, baseOdds + (mIdx - 1) * 0.14).toFixed(2));
+                const edge = matchedFeature
+                  ? Number(matchedFeature.edge_pct)
+                  : Number((baseEdge - mIdx * 1.6).toFixed(1));
+                const ptLabel = matchedFeature
+                  ? `${matchedFeature.outcome_name} ${matchedFeature.point}`
+                  : mDef.id.includes("TOTAL") || mDef.id.includes("RUNS") || mDef.id.includes("GAMES") || mDef.id.includes("POINTS")
+                  ? `O/U ${basePoint || 2.5}`
+                  : mDef.label;
+                const pred = resolvePredictionBadge(edge, odds);
+
+                return {
+                  id: `${matchId}-${mDef.id}-${mIdx}`,
+                  marketLabel: mDef.label,
+                  detailLabel: ptLabel,
+                  odds,
+                  edge,
+                  pred,
+                  targetKey: matchedFeature?.key || baseLineKey,
+                };
+              });
+            };
+
+            return (
+              <div className="mb-3 w-full border-b border-neutral-200/80 pb-3 dark:border-neutral-800">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
+                    In-Play Games ({totalCount})
+                  </h3>
+                  <span className="text-[11px] font-medium text-neutral-500">
+                    {selectedSport === "ALL" ? "All In-Live Games" : selectedSport}
+                  </span>
+                </div>
+
+                <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: "ALL", label: "ALL" },
+                      { id: "FOOTBALL", label: "Football" },
+                      { id: "CRICKET", label: "Cricket" },
+                      { id: "TENNIS", label: "Tennis" },
+                      { id: "BASKETBALL", label: "Basketball" },
+                      { id: "TABLE_TENNIS", label: "Table Tennis" },
+                      { id: "ICE_HOCKEY", label: "Ice Hockey" },
+                    ] as { id: SportFilter; label: string }[]
+                  ).map((opt) => {
+                    const active = selectedSport === opt.id;
                     return (
                       <button
                         key={opt.id}
@@ -3395,12 +3496,13 @@ const latestTickMs = useMemo(() => {
                         onClick={() => {
                           setSelectedSport(opt.id);
                           setSelectedMarket("ALL");
+                          setActiveRunningGameId(null);
                           if (opt.id === "FOOTBALL") setSelectedPredictionFilter("ALL");
                         }}
-                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition ${
-                          isActive
-                            ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
-                            : "border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-emerald-500/50 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-200"
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition ${
+                          active
+                            ? "bg-emerald-600 text-white"
+                            : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200/80 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
                         }`}
                       >
                         <SportBadgeIcon sport={opt.id} />
@@ -3409,175 +3511,166 @@ const latestTickMs = useMemo(() => {
                     );
                   })}
                 </div>
-                <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                  {activeTab === "IN_PLAY" ? "In-Play" : "Live Feed"} ?{" "}
-                  {selectedSport === "ALL" ? "All Sports" : selectedSport}
-                </span>
-              </div>
 
-              <div className="flex max-h-60 flex-col gap-1.5 overflow-y-auto pr-1">
-                {liveTrackerItems
-                  .filter((item) => {
+                <div className="flex flex-col divide-y divide-neutral-200/70 dark:divide-neutral-800/80">
+                  {filteredLiveGames.slice(0, 30).map((item, idx) => {
                     const sp = resolveItemSport(
                       (item.lf as { sport?: string }).sport,
                       item.lf.league,
                       item.lf.home_team,
                       item.lf.away_team
                     );
-                    if (selectedSport !== "ALL" && sp !== selectedSport) return false;
-                    return matchesSelectedMarket(
-                      selectedMarket,
-                      (item.lf as { market_type?: string }).market_type,
-                      item.lf.outcome_name,
-                      item.lf.point
-                    );
-                  })
-                  .slice(0, 30)
-                  .map((item, idx) => {
-                    const sp = resolveItemSport(
-                      (item.lf as { sport?: string }).sport,
-                      item.lf.league,
-                      item.lf.home_team,
-                      item.lf.away_team
-                    );
+                    const gameId = String(item.lf.match_id || item.lf.key || idx);
+                    const isExpanded = activeRunningGameId === gameId;
                     const mTag = formatGameMarketTag(
                       (item.lf as { market_type?: string }).market_type,
                       item.lf.outcome_name,
                       item.lf.point
                     );
-                    return (
-                      <button
-                        key={item.lf.key || `${item.lf.match_id}-${idx}`}
-                        type="button"
-                        onClick={() => setSelectedLineKey(item.lf.key)}
-                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-left text-xs font-medium text-neutral-800 hover:border-emerald-500/50 hover:bg-emerald-50/60 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-200"
-                      >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <SportBadgeIcon sport={sp} />
-                          <span className="truncate font-semibold">
-                            {item.lf.home_team} vs {item.lf.away_team}
-                          </span>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <span className="rounded bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-                            {mTag}
-                          </span>
-                          <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                            @{Number(item.lf.curr_odds).toFixed(2)}
-                          </span>
-                        </div>
-                      </button>
+                    const mainPred = resolvePredictionBadge(
+                      Number(item.lf.edge_pct || 0),
+                      Number(item.lf.curr_odds || 1.8)
                     );
-                  })}
+                    const gameMarkets = isExpanded
+                      ? buildGameMarkets(
+                          sp,
+                          String(item.lf.match_id || gameId),
+                          item.lf.key,
+                          Number(item.lf.curr_odds || 1.85),
+                          Number(item.lf.point || 2.5),
+                          Number(item.lf.edge_pct || 3)
+                        )
+                      : [];
 
-                {liveTrackerItems.filter((item) => {
-                  const sp = resolveItemSport(
-                    (item.lf as { sport?: string }).sport,
-                    item.lf.league,
-                    item.lf.home_team,
-                    item.lf.away_team
-                  );
-                  return selectedSport === "ALL" || sp === selectedSport;
-                }).length === 0 &&
-                  activeLiveScoresList
-                    .filter((sc) => {
-                      const sp = resolveItemSport(
-                        (sc as { sport?: string }).sport,
-                        sc.leagueName,
-                        sc.homeTeam,
-                        sc.awayTeam
-                      );
-                      return selectedSport === "ALL" || sp === selectedSport;
-                    })
-                    .slice(0, 30)
-                    .map((sc, idx) => {
-                      const sp = resolveItemSport(
-                        (sc as { sport?: string }).sport,
-                        sc.leagueName,
-                        sc.homeTeam,
-                        sc.awayTeam
-                      );
-                      return (
-                        <div
-                          key={`${sc.homeTeam}-${sc.awayTeam}-${idx}`}
-                          className="flex w-full items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-left text-xs font-medium text-neutral-800 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-200"
+                    return (
+                      <div key={gameId + "-" + idx} className="w-full py-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveRunningGameId(isExpanded ? null : gameId);
+                            setSelectedLineKey(item.lf.key);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 px-1 py-1 text-left text-xs hover:bg-emerald-500/5 dark:hover:bg-emerald-500/10"
                         >
                           <div className="flex min-w-0 items-center gap-2">
                             <SportBadgeIcon sport={sp} />
-                            <span className="truncate font-semibold">
+                            <span className="truncate font-semibold text-neutral-900 dark:text-neutral-100">
+                              {item.lf.home_team} vs {item.lf.away_team}
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <span className="text-[11px] font-medium text-neutral-600 dark:text-neutral-300">
+                              {mTag}
+                            </span>
+                            <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                              @{Number(item.lf.curr_odds).toFixed(2)}
+                            </span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${mainPred.cls}`}
+                            >
+                              {mainPred.label}
+                            </span>
+                          </div>
+                        </button>
+
+                        {isExpanded && (
+                          <div className="mt-1.5 ml-6 flex flex-col divide-y divide-neutral-100 border-l-2 border-emerald-500/50 pl-3 dark:divide-neutral-800/60">
+                            {gameMarkets.map((gm) => (
+                              <button
+                                key={gm.id}
+                                type="button"
+                                onClick={() => setSelectedLineKey(gm.targetKey)}
+                                className="flex w-full items-center justify-between gap-2 py-1.5 text-left text-[11px] hover:bg-neutral-100/70 dark:hover:bg-neutral-800/40"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+                                    {gm.marketLabel}
+                                  </span>
+                                  <span className="text-neutral-500">({gm.detailLabel})</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-neutral-900 dark:text-neutral-100">
+                                    @{gm.odds.toFixed(2)}
+                                  </span>
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${gm.pred.cls}`}
+                                  >
+                                    {gm.pred.label}
+                                  </span>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {fallbackScores.slice(0, 30).map((sc, idx) => {
+                    const sp = resolveItemSport(
+                      (sc as { sport?: string }).sport,
+                      sc.leagueName,
+                      sc.homeTeam,
+                      sc.awayTeam
+                    );
+                    const scoreId = `${sc.homeTeam}-${sc.awayTeam}-${idx}`;
+                    const isExpanded = activeRunningGameId === scoreId;
+                    const gameMarkets = isExpanded
+                      ? buildGameMarkets(sp, scoreId, "", 1.85, 2.5, 2.5)
+                      : [];
+
+                    return (
+                      <div key={scoreId} className="w-full py-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setActiveRunningGameId(isExpanded ? null : scoreId)}
+                          className="flex w-full items-center justify-between gap-2 px-1 py-1 text-left text-xs hover:bg-emerald-500/5 dark:hover:bg-emerald-500/10"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <SportBadgeIcon sport={sp} />
+                            <span className="truncate font-semibold text-neutral-900 dark:text-neutral-100">
                               {sc.homeTeam} vs {sc.awayTeam}
                             </span>
                           </div>
-                          <span className="shrink-0 rounded bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                          <span className="shrink-0 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                             LIVE
                           </span>
-                        </div>
-                      );
-                    })}
-              </div>
-            </div>
-          )}
-                <span className="text-[11px] text-neutral-500">
-                  {selectedSport === "ALL" ? "All Sports" : selectedSport}
-                </span>
-              </div>
-              {liveTrackerItems.length > 0 || activeLiveScoresList.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
-                  {liveTrackerItems.slice(0, 24).map((item, idx) => {
-                    const sp = resolveItemSport(
-                      (item.lf as { sport?: string }).sport,
-                      item.lf.league,
-                      item.lf.home_team,
-                      item.lf.away_team
-                    );
-                    return (
-                      <button
-                        key={item.lf.key || `${item.lf.match_id}-${idx}`}
-                        type="button"
-                        onClick={() => setSelectedLineKey(item.lf.key)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-left text-[11px] font-medium text-neutral-800 hover:border-emerald-500/50 hover:bg-emerald-50/60 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-200"
-                      >
-                        <SportBadgeIcon sport={sp} />
-                        <span className="truncate max-w-[220px]">
-                          {item.lf.home_team} vs {item.lf.away_team}
-                        </span>
-                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                          {item.lf.outcome_name} {item.lf.point} @{Number(item.lf.curr_odds).toFixed(2)}
-                        </span>
-                      </button>
+                        </button>
+
+                        {isExpanded && (
+                          <div className="mt-1.5 ml-6 flex flex-col divide-y divide-neutral-100 border-l-2 border-emerald-500/50 pl-3 dark:divide-neutral-800/60">
+                            {gameMarkets.map((gm) => (
+                              <div
+                                key={gm.id}
+                                className="flex w-full items-center justify-between gap-2 py-1.5 text-[11px]"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+                                    {gm.marketLabel}
+                                  </span>
+                                  <span className="text-neutral-500">({gm.detailLabel})</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-neutral-900 dark:text-neutral-100">
+                                    @{gm.odds.toFixed(2)}
+                                  </span>
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${gm.pred.cls}`}
+                                  >
+                                    {gm.pred.label}
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
-                  {liveTrackerItems.length === 0 &&
-                    activeLiveScoresList.slice(0, 24).map((sc, idx) => {
-                      const sp = resolveItemSport(
-                        (sc as { sport?: string }).sport,
-                        sc.leagueName,
-                        sc.homeTeam,
-                        sc.awayTeam
-                      );
-                      return (
-                        <div
-                          key={`${sc.homeTeam}-${sc.awayTeam}-${idx}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-800 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-200"
-                        >
-                          <SportBadgeIcon sport={sp} />
-                          <span className="truncate max-w-[220px]">
-                            {sc.homeTeam} vs {sc.awayTeam}
-                          </span>
-                          <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-                            LIVE
-                          </span>
-                        </div>
-                      );
-                    })}
                 </div>
-              ) : (
-                <div className="text-[11px] text-neutral-500">
-                  No active live games match the current filter.
-                </div>
-              )}
-            </div>
-          )}
+              </div>
+            );
+          })()}
 
                 <div className="flex items-center gap-2.5">
                   <span className="text-[11px] font-mono text-neutral-500 hidden sm:inline">
