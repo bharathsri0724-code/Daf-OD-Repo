@@ -1003,6 +1003,7 @@ export default function SportsbookTerminalPage() {
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedLeague, setSelectedLeague] = useState("ALL");
   const [selectedSide, setSelectedSide] = useState<"ALL" | "Over" | "Under">("ALL");
+  const [selectedPredictionFilter, setSelectedPredictionFilter] = useState<"ALL" | "STRONG" | "VALUE" | "HOLD" | "AVOID">("ALL");
   const [selectedPoint, setSelectedPoint] = useState<string>("ALL");
   const [minOdds, setMinOdds] = useState<number>(1.01);
   const [maxOdds, setMaxOdds] = useState<number>(100.0);
@@ -1425,7 +1426,7 @@ export default function SportsbookTerminalPage() {
   }, [ticks, gradedOutcomes, nowMs, patternHours]);
 
   const patternAcca = useMemo(
-    () => buildPatternAccumulatorLegs(patternAlerts, 3),
+    () => buildPatternAccumulatorLegs(patternAlerts, 6, 10),
     [patternAlerts]
   );
 
@@ -1580,6 +1581,89 @@ const latestTickMs = useMemo(() => {
   const liveFeatures = useMemo<LiveLineFeature[]>(() => {
     return buildLiveLineFeatures(liveTicks);
   }, [liveTicks]);
+
+  const liveTrackerItems = useMemo(() => {
+    const getTierInfo = (lf: LiveLineFeature) => {
+      const pred =
+        livePredictionMap[
+          `${String(lf.match_id)}|${Number(lf.point).toFixed(2)}|${String(lf.outcome_name)}`
+        ] ||
+        livePredictionMap[
+          `dafabet_${String(lf.match_id).replace(/^dafabet_/, "")}|${Number(lf.point).toFixed(2)}|${String(lf.outcome_name)}`
+        ];
+      const rawTag = String(pred?.signal_tag || "").toUpperCase();
+      const sideWord = lf.outcome_name === "Under" ? "Under" : "Over";
+
+      if (rawTag.startsWith("STRONG")) {
+        return {
+          bucket: "STRONG" as const,
+          rank: 1,
+          label: rawTag.includes("UNDER")
+            ? "Strong Under"
+            : rawTag.includes("OVER")
+            ? "Strong Over"
+            : `Strong ${sideWord}`,
+        };
+      }
+      if (rawTag.startsWith("VALUE")) {
+        return {
+          bucket: "VALUE" as const,
+          rank: 2,
+          label: rawTag.includes("UNDER")
+            ? "Value Under"
+            : rawTag.includes("OVER")
+            ? "Value Over"
+            : `Value ${sideWord}`,
+        };
+      }
+      if (rawTag === "AVOID" || lf.edge_pct <= -5) {
+        return {
+          bucket: "AVOID" as const,
+          rank: 4,
+          label: "Avoid",
+        };
+      }
+      if (rawTag === "HOLD" || Math.abs(lf.edge_pct) < 2) {
+        return {
+          bucket: "HOLD" as const,
+          rank: 3,
+          label: "Hold",
+        };
+      }
+      if (lf.edge_pct >= 8) {
+        return {
+          bucket: "STRONG" as const,
+          rank: 1,
+          label: `Strong ${sideWord}`,
+        };
+      }
+      if (lf.edge_pct >= 2) {
+        return {
+          bucket: "VALUE" as const,
+          rank: 2,
+          label: `Value ${sideWord}`,
+        };
+      }
+      return {
+        bucket: "HOLD" as const,
+        rank: 3,
+        label: "Hold",
+      };
+    };
+
+    return liveFeatures
+      .map((lf) => ({ lf, tier: getTierInfo(lf) }))
+      .filter(({ lf, tier }) => {
+        if (selectedPredictionFilter !== "ALL" && tier.bucket !== selectedPredictionFilter) {
+          return false;
+        }
+        if (selectedSide !== "ALL" && lf.outcome_name !== selectedSide) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => a.tier.rank - b.tier.rank || b.lf.edge_pct - a.lf.edge_pct);
+  }, [liveFeatures, livePredictionMap, selectedPredictionFilter, selectedSide]);
 
   if (!authReady) {
     return (
@@ -2545,6 +2629,36 @@ const latestTickMs = useMemo(() => {
             </select>
           </div>
 
+          <div>
+            <label className="block text-xs font-semibold text-neutral-800 mb-1.5">
+              Prediction Priority
+            </label>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: "ALL", label: "All" },
+                  { id: "STRONG", label: "Strong" },
+                  { id: "VALUE", label: "Value" },
+                  { id: "HOLD", label: "Hold" },
+                  { id: "AVOID", label: "Avoid" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setSelectedPredictionFilter(opt.id)}
+                  className={`rounded-xl py-1.5 px-2 text-xs font-semibold border transition ${
+                    selectedPredictionFilter === opt.id
+                      ? "bg-neutral-900 text-white border-neutral-900 font-bold"
+                      : "bg-white text-neutral-800 border-[#cbd5e1] hover:border-neutral-500"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="space-y-1.5">
             <label className="block text-xs font-semibold text-neutral-800">
               Decimal Odds Range
@@ -2602,135 +2716,127 @@ const latestTickMs = useMemo(() => {
 
         <section className="lg:col-span-6 space-y-3">
           {activeTab === "LIVE_FEED" && (
+            <>
             <div className="mb-4 rounded-2xl bg-white border border-[#cbd5e1] p-4 shadow-2xs space-y-3">
               <div className="flex items-center justify-between flex-nowrap gap-1.5">
                 <div className="flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping" />
                   <h2 className="text-sm font-extrabold text-neutral-900">
-                    In-Play Live Totals Tracker ({liveFeatures.length} lines)
+                    In-Play Live Totals Tracker ({liveTrackerItems.length} lines)
                   </h2>
                 </div>
                 <span className="text-[11px] font-mono text-neutral-500">
-                  Remaining-Time Poisson + Volatility Guard
+                  Strong &gt; Value &gt; Hold &gt; Avoid
                 </span>
               </div>
 
-              {liveFeatures.length === 0 ? (
+              {liveTrackerItems.length === 0 ? (
                 <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-3 text-xs text-neutral-600">
-                  No live in-play ticks in <code className="font-mono">live_totals_ticks</code> yet. Start <code className="font-mono">python live_dafabet_collector.py</code> during live matches to stream real-time ticks.
+                  No live in-play lines match the selected prediction filter yet.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                  {liveFeatures.slice(0, 24).map((lf) => (
-                    <div
-                      key={lf.key}
-                      className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-3 space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-1.5 text-[11px]">
-                        <span className="font-semibold text-neutral-600 truncate">
-                          {lf.league}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          {lf.volatility_flag !== "NORMAL" && (
-                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-[10px]">
-                              {lf.volatility_flag}
+                  {liveTrackerItems.slice(0, 24).map(({ lf, tier }) => {
+                    const isOverRow = lf.outcome_name === "Over";
+                    const oppositeFair =
+                      typeof lf.fair_odds === "number" && lf.fair_odds > 1.01
+                        ? 1 / (1 - 1 / lf.fair_odds)
+                        : null;
+                    const pairedOdds =
+                      oppositeFair && Number.isFinite(oppositeFair) && oppositeFair > 1.01
+                        ? `~${oppositeFair.toFixed(2)}`
+                        : "-";
+                    const overOddsText = isOverRow
+                      ? `O ${lf.point} @ ${lf.curr_odds.toFixed(2)}`
+                      : `O ${lf.point} @ ${pairedOdds}`;
+                    const underOddsText = !isOverRow
+                      ? `U ${lf.point} @ ${lf.curr_odds.toFixed(2)}`
+                      : `U ${lf.point} @ ${pairedOdds}`;
+
+                    const badgeClass =
+                      tier.bucket === "STRONG"
+                        ? "px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]"
+                        : tier.bucket === "VALUE"
+                        ? "px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-bold text-[10px]"
+                        : tier.bucket === "AVOID"
+                        ? "px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]"
+                        : "px-2 py-0.5 rounded bg-neutral-200 text-neutral-700 font-semibold text-[10px]";
+
+                    return (
+                      <div
+                        key={lf.key}
+                        className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-3 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="font-bold text-neutral-800 leading-snug">
+                            {lf.league}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-mono font-bold shrink-0">
+                            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
+                            <span>
+                              {lf.match_minute}&apos; ? {lf.score_label}
                             </span>
-                          )}
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-mono font-bold">
-                            {lf.match_minute}&apos; · {lf.score_label}
                           </span>
                         </div>
-                      </div>
 
-                      <div className="text-xs font-extrabold text-neutral-900 truncate">
-                        {lf.home_team} vs {lf.away_team}
-                      </div>
-
-                      <div className="flex items-center justify-between text-xs pt-1 border-t border-[#e2e8f0]">
-                        <div>
-                          <span className="font-bold text-neutral-800">
-                            {lf.outcome_name} {lf.point}
-                          </span>
-                          {lf.outcome_name === "Over" && (
-                            <span className="ml-1.5 text-[11px] text-neutral-500">
-                              (Need {lf.goals_needed_to_win}g)
+                        <div className="space-y-1 pt-1 border-t border-[#e2e8f0] text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-extrabold text-neutral-900 leading-snug">
+                              {lf.home_team}
                             </span>
-                          )}
+                            <span
+                              className={`font-mono shrink-0 ${
+                                isOverRow
+                                  ? "font-extrabold text-emerald-800"
+                                  : "font-semibold text-neutral-600"
+                              }`}
+                            >
+                              {overOddsText}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-extrabold text-neutral-900 leading-snug">
+                              {lf.away_team}
+                            </span>
+                            <span
+                              className={`font-mono shrink-0 ${
+                                !isOverRow
+                                  ? "font-extrabold text-emerald-800"
+                                  : "font-semibold text-neutral-600"
+                              }`}
+                            >
+                              {underOddsText}
+                            </span>
+                          </div>
                         </div>
-                        <div className="font-mono font-extrabold text-neutral-900">
-                          {lf.curr_odds.toFixed(2)}{" "}
-                          <span className="text-[11px] font-normal text-neutral-500">
-                            (Fair {lf.fair_odds.toFixed(2)})
-                          </span>
-                        </div>
-                      </div>
 
-                      <div className="flex items-center justify-between text-[11px] font-mono">
-                        <span className="text-neutral-600">
-                          Win {lf.live_model_win_pct}% · Ticks {lf.snapshots}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          {(() => {
-                            const pred =
-                              livePredictionMap[
-                                `${String(lf.match_id)}|${Number(lf.point).toFixed(2)}|${String(lf.outcome_name)}`
-                              ] ||
-                              livePredictionMap[
-                                `dafabet_${String(lf.match_id).replace(/^dafabet_/, "")}|${Number(lf.point).toFixed(2)}|${String(lf.outcome_name)}`
-                              ];
-                            const tag = pred?.signal_tag || null;
-                            const movePct =
-                              typeof pred?.prematch_move_pct === "number" ? pred.prematch_move_pct
-                                : null;
-                            return (
-                              <>
-                                {movePct !== null && Math.abs(movePct) >= 0.5 && (
-                                  <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px]">
-                                    Mv {movePct > 0 ? `+${movePct.toFixed(1)}%` : `${movePct.toFixed(1)}%`}
-                                  </span>
-                                )}
-                                {tag && (
-                                  <span
-                                    className={
-                                      tag.startsWith("STRONG") ? "px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]"
-                                        : tag.startsWith("VALUE") ? "px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-bold text-[10px]"
-                                        : tag === "AVOID" ? "px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]"
-                                        : "px-1.5 py-0.5 rounded bg-neutral-200 text-neutral-700 font-semibold text-[10px]"
-                                    }
-                                  >
-                                    {tag}
-                                  </span>
-                                )}
-                                <span
-                                  className={
-                                    lf.edge_pct > 0 ? "font-bold text-emerald-700"
-                                      : "font-semibold text-neutral-500"
-                                  }
-                                >
-                                  Edge {lf.edge_pct > 0 ? `+${lf.edge_pct}%` : `${lf.edge_pct}%`}
-                                </span>
-                              </>
-                            );
-                          })()}
+                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#e2e8f0] text-[11px] font-mono">
+                          <div className="space-y-0.5">
+                            <div className="text-neutral-700 font-semibold">
+                              Win {lf.live_model_win_pct}%
+                            </div>
+                            <div
+                              className={
+                                lf.edge_pct > 0
+                                  ? "font-bold text-emerald-700"
+                                  : "font-semibold text-neutral-500"
+                              }
+                            >
+                              Edge {lf.edge_pct > 0 ? `+${lf.edge_pct}%` : `${lf.edge_pct}%`}
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <span className={badgeClass}>{tier.label}</span>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
-          )}
 
-          {activeTab === "LIVE_FEED" && (
-            <div className="rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-4 space-y-2.5 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-rose-800">
-                  Live Football Score Feed ({activeLiveScoresList.length} Active)
-                </span>
-                <span className="text-[11px] font-mono text-neutral-600">
-                  Auto-refreshes every 60s
-                </span>
-              </div>
+            <div className="rounded-2xl bg-white border border-[#cbd5e1] p-4 shadow-2xs space-y-2.5">
               {activeLiveScoresList.length === 0 ? (
                 <div className="text-xs text-neutral-600 py-2">
                   No live soccer scorelines reported right now. Matching Dafabet live-window lines appear below.
@@ -2763,6 +2869,7 @@ const latestTickMs = useMemo(() => {
                 </div>
               )}
             </div>
+            </>
           )}
 
           {tickAgeMinutes !== null && tickAgeMinutes > 5 && (
@@ -2874,8 +2981,8 @@ const latestTickMs = useMemo(() => {
             {(() => {
               const picks12h = patternAlerts.filter((a) => a.hoursToKickoff <= 12);
               const picks24h = patternAlerts.filter((a) => a.hoursToKickoff > 12 && a.hoursToKickoff <= 24);
-              const acca12h = buildPatternAccumulatorLegs(picks12h, 3);
-              const acca24h = buildPatternAccumulatorLegs(picks24h, 3);
+              const acca12h = buildPatternAccumulatorLegs(picks12h, 6, 10);
+              const acca24h = buildPatternAccumulatorLegs(picks24h, 6, 10);
 
               const renderWindowCard = (
                 label: string,

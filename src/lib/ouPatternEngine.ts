@@ -174,20 +174,24 @@ export function findPrematchPatternAlerts(
 
 export function buildPatternAccumulatorLegs(
   alerts: PatternMatchAlert[],
-  maxLegs = 3
+  maxLegs = 6,
+  minTargetOdds = 10
 ) {
   const chosen: PatternMatchAlert[] = [];
   const usedMatches = new Set<string>();
+  let runningOdds = 1;
 
   for (const a of alerts) {
     if (usedMatches.has(a.match_id)) continue;
+    if (!Number.isFinite(a.odds) || a.odds <= 1) continue;
     usedMatches.add(a.match_id);
     chosen.push(a);
-    if (chosen.length >= maxLegs) break;
+    runningOdds *= a.odds;
+    if (runningOdds >= minTargetOdds || chosen.length >= maxLegs) break;
   }
 
   const combinedOdds =
-    chosen.length === 0 ? 0 : Number(chosen.reduce((acc, x) => acc * x.odds, 1).toFixed(2));
+    chosen.length === 0 ? 0 : Number(runningOdds.toFixed(2));
   const jointWinRatioPct =
     chosen.length === 0
       ? 0
