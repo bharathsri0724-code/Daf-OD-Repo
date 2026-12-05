@@ -644,7 +644,7 @@ export default function SportsbookTerminalPage() {
   const [expandedLeagues, setExpandedLeagues] = useState<Record<string, boolean>>({});
   const [expandedMatchIds, setExpandedMatchIds] = useState<Record<string, boolean>>({});
   const [loadingData, setLoadingData] = useState(false);
-  const [autoSync, setAutoSync] = useState(true);
+  const [autoSync, setAutoSync] = useState(false);
   const [activeTab, setActiveTab] = useState<"MARKETS" | "LIVE_FEED" | "RESULTS" | "SETTLED">("MARKETS");
   const [sortMode, setSortMode] = useState<BoardSortMode>("EDGE_DESC");
 
@@ -1253,7 +1253,7 @@ const latestTickMs = useMemo(() => {
               <IconShield />
             </div>
             <h1 className="text-lg font-extrabold tracking-tight text-neutral-950">
-              Dream Quantam Terminal
+              Dream Quantum Terminal
             </h1>
           </div>
           <p className="text-xs text-neutral-600 mb-6">
@@ -1363,7 +1363,7 @@ const latestTickMs = useMemo(() => {
             </div>
             <div>
               <div className="text-sm font-extrabold tracking-wide text-neutral-950">
-                DREAM QUANTAM TERMINAL
+                DREAM QUANTUM TERMINAL
               </div>
               <div className="text-[11px] text-neutral-600">
                 Dafabet Totals, Live Feed & Match Results ·{" "}
@@ -1379,11 +1379,16 @@ const latestTickMs = useMemo(() => {
 
           <div className="justify-self-center flex items-center justify-center">
             <div className="h-12 w-28 rounded-xl bg-[#071521] border border-amber-400/70 shadow-xs overflow-hidden flex items-center justify-center">
-              <img
-                src="/bb-logo.jpg"
-                alt="BB Crest Logo"
-                className="w-full h-full object-cover scale-125 -translate-y-1.5"
-              />
+                            <div className="relative h-16 w-36 sm:h-20 sm:w-44 overflow-hidden rounded-xl bg-[#07131d] ring-1 ring-amber-400/60 shadow-md shrink-0">
+                <video
+                  src="/brand-crest.mp4"
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="h-full w-full object-cover scale-110"
+                />
+              </div>
             </div>
           </div>
 
@@ -1913,7 +1918,7 @@ const latestTickMs = useMemo(() => {
                     {/* Simultaneous 12H & 24H Pre-Match Pattern Selections & Accumulators */}
           <div className="rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-4 space-y-3 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-nowrap items-center gap-1.5">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
                   12H & 24H Pattern Predictions ({patternAlerts.length})
                 </span>
