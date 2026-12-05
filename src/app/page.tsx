@@ -650,6 +650,94 @@ export default function SportsbookTerminalPage() {
   const [steamChime, setSteamChime] = useState<boolean>(false);
   const [copiedSignals, setCopiedSignals] = useState<boolean>(false);
   const [themeMode, setThemeMode] = useState<"light" | "dark">("dark");
+  const [tgState, setTgState] = useState<{
+    loading: boolean;
+    sending: boolean;
+    connected: boolean;
+    botUsername: string;
+    latencyMs: number | null;
+    feedback: string;
+  }>({
+    loading: false,
+    sending: false,
+    connected: false,
+    botUsername: "",
+    latencyMs: null,
+    feedback: "",
+  });
+
+  const buildSignalsPayload = () => {
+    const formatList = (title: string, list: typeof patternAlerts) => {
+      if (!list.length) return `${title}: None`;
+      return [
+        `${title} (${list.length}):`,
+        ...list.slice(0, 6).map(
+          (s) =>
+            `- ${s.home_team} vs ${s.away_team} | ${s.outcome_name} ${s.point} @ ${s.odds.toFixed(2)} (${s.winRatioPct}% | ${s.wins}W-${s.losses}L | ${s.hoursToKickoff}h)`
+        ),
+      ].join("\n");
+    };
+    const p12 = patternAlerts.filter((a) => a.hoursToKickoff <= 12);
+    const p24 = patternAlerts.filter((a) => a.hoursToKickoff > 12 && a.hoursToKickoff <= 24);
+    return [
+      "Dream Quantum Terminal ? 12H/24H Signals",
+      formatList("12H Window", p12),
+      formatList("24H Window", p24),
+    ].join("\n\n");
+  };
+
+  const fetchTelegramStatus = async () => {
+    setTgState((prev) => ({ ...prev, loading: true }));
+    try {
+      const res = await fetch("/api/telegram/dispatch", { cache: "no-store" });
+      const data = await res.json();
+      setTgState((prev) => ({
+        ...prev,
+        loading: false,
+        connected: Boolean(data.ok),
+        botUsername: data.botUsername || "",
+        latencyMs: typeof data.latencyMs === "number" ? data.latencyMs : null,
+        feedback: data.ok ? "" : (data.error || ""),
+      }));
+    } catch {
+      setTgState((prev) => ({
+        ...prev,
+        loading: false,
+        connected: false,
+        feedback: "Unable to reach Telegram API",
+      }));
+    }
+  };
+
+  const dispatchTelegram = async (action: "ping" | "signals") => {
+    setTgState((prev) => ({ ...prev, sending: true, feedback: "" }));
+    try {
+      const payload = action === "signals" ? buildSignalsPayload() : undefined;
+      const res = await fetch("/api/telegram/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, payload }),
+      });
+      const data = await res.json();
+      setTgState((prev) => ({
+        ...prev,
+        sending: false,
+        connected: data.ok ? true : prev.connected,
+        feedback: data.message || (data.ok ? "Sent to Telegram!" : "Send failed"),
+      }));
+      if (data.ok) {
+        window.setTimeout(() => {
+          setTgState((prev) => ({ ...prev, feedback: "" }));
+        }, 3500);
+      }
+    } catch {
+      setTgState((prev) => ({
+        ...prev,
+        sending: false,
+        feedback: "Network error sending Telegram message",
+      }));
+    }
+  };
   const [ghaStatus, setGhaStatus] = useState<{
     loading: boolean;
     dispatching: boolean;
@@ -700,6 +788,7 @@ export default function SportsbookTerminalPage() {
       if (data.ok) {
         window.setTimeout(() => {
           void fetchGithubActionsStatus();
+      void fetchTelegramStatus();
         }, 3000);
       }
     } catch {
@@ -1721,6 +1810,60 @@ const latestTickMs = useMemo(() => {
                       >
                         View Logs ?
                       </a>
+                    </div>
+                  </div>
+
+                  {/* Telegram Command & Alert Bridge */}
+                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-700">
+                        Telegram Bot Bridge
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
+                          tgState.loading
+                            ? "bg-neutral-200 text-neutral-700"
+                            : tgState.connected
+                            ? "bg-sky-100 text-sky-900"
+                            : "bg-amber-100 text-amber-900"
+                        }`}
+                      >
+                        {tgState.loading
+                          ? "CHECKING..."
+                          : tgState.connected
+                          ? `@${tgState.botUsername || "CONNECTED"}`
+                          : "SETUP NEEDED"}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-600">
+                      <span>Alerts: 12H/24H &amp; Steam</span>
+                      <span>{tgState.latencyMs !== null ? `${tgState.latencyMs}ms` : "Bot API"}</span>
+                    </div>
+
+                    {tgState.feedback && (
+                      <div className="text-[10px] font-mono text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2 py-1">
+                        {tgState.feedback}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        disabled={tgState.sending}
+                        onClick={() => void dispatchTelegram("ping")}
+                        className="py-1.5 px-2 rounded-lg bg-white hover:bg-neutral-50 disabled:opacity-60 text-neutral-900 border border-[#cbd5e1] text-[10px] font-bold transition cursor-pointer text-center"
+                      >
+                        {tgState.sending ? "Sending..." : "?? Ping Bot"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={tgState.sending}
+                        onClick={() => void dispatchTelegram("signals")}
+                        className="py-1.5 px-2 rounded-lg bg-[#0b1118] hover:bg-[#15202e] disabled:opacity-60 text-sky-300 border border-sky-400/50 text-[10px] font-bold transition cursor-pointer text-center"
+                      >
+                        {tgState.sending ? "Pushing..." : "? Push 12H/24H"}
+                      </button>
                     </div>
                   </div>
 
