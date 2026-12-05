@@ -506,7 +506,6 @@ function OddsSparkline({ values }: { values: number[] }) {
       </div>
           )}
     );
-    );
   }
   const min = Math.min(...values);
   const max = Math.max(...values);
