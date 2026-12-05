@@ -1360,16 +1360,16 @@ const latestTickMs = useMemo(() => {
           <div className="flex items-center gap-3 justify-self-start">
             <div>
               <div className="text-lg sm:text-xl font-extrabold tracking-wide text-neutral-950">
-                                  <div className="inline-flex items-center gap-3 rounded-xl bg-[#0b1118] px-3 py-1.5 ring-1 ring-amber-400/60 shadow-sm mb-1">
+                                                    <div className="inline-flex items-center justify-center gap-3.5 rounded-xl bg-[#0b1118] px-4 py-2 ring-1 ring-amber-400/60 shadow-sm mb-1 shrink-0">
                     <img
                       src="/dq-icon.png"
                       alt="Dream Quantum Logo"
-                      className="h-10 w-auto object-contain shrink-0"
+                      className="h-11 sm:h-12 w-auto object-contain self-center shrink-0"
                     />
                     <img
                       src="/dq-wordmark.png"
                       alt="DREAM QUANTUM TERMINAL"
-                      className="h-8 sm:h-9 w-auto object-contain shrink-0"
+                      className="h-10 sm:h-11 w-auto object-contain self-center shrink-0"
                     />
                   </div>
               </div>
@@ -1510,81 +1510,24 @@ const latestTickMs = useMemo(() => {
       </header>
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1720px] w-full mx-auto">
-      {/* Dream Quantum shield background watermark */}
+      {/* Full-page background watermark */}
       <div
         aria-hidden="true"
-        className="pointer-events-none select-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden"
+        className="pointer-events-none select-none fixed inset-0 z-[1] flex items-center justify-center overflow-hidden"
       >
         <img
           src="/dq-icon.png"
           alt=""
-          className="w-[440px] max-w-[65vw] h-auto object-contain opacity-[0.06] mix-blend-multiply"
+          className="w-[560px] max-w-[75vw] h-auto object-contain opacity-[0.075] mix-blend-multiply"
+          style={{
+            WebkitMaskImage:
+              "radial-gradient(circle at center, rgba(0,0,0,1) 52%, rgba(0,0,0,0) 85%)",
+            maskImage:
+              "radial-gradient(circle at center, rgba(0,0,0,1) 52%, rgba(0,0,0,0) 85%)",
+          }}
         />
       </div>
 
-        <aside className="lg:col-span-3 rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-4 space-y-3.5 h-fit shadow-2xs">
-          <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-neutral-900">
-              <IconFilter />
-              Market Filters
-            </div>
-            {(selectedDate || searchQuery || windowFilter !== "ALL") && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedDate("");
-                  setSearchQuery("");
-                  setWindowFilter("ALL");
-                }}
-                className="text-[11px] font-semibold text-emerald-700 hover:underline"
-              >
-                Reset All
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="block text-xs font-semibold text-neutral-800">
-                Search Team / League
-              </label>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white border border-[#cbd5e1] text-neutral-600">
-                Ctrl K
-              </span>
-            </div>
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Team, competition, or line..."
-              className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3 py-2 text-xs text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:border-neutral-700"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-neutral-800">
-              Live & Pre-Match Window
-            </label>
-            <div className="grid grid-cols-3 gap-1.5">
-              {WINDOW_OPTIONS.map((opt) => {
-                const active = windowFilter === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    onClick={() => setWindowFilter(opt.key)}
-                    className={`rounded-xl py-1.5 px-2 text-xs font-semibold border transition ${
-                      active ? "bg-neutral-900 text-white border-neutral-900 font-bold"
-                        : "bg-white text-neutral-800 border-[#cbd5e1] hover:border-neutral-500"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
 
           <CollapsibleCalendarPicker
             selectedDate={selectedDate}
