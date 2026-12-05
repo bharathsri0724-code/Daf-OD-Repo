@@ -648,6 +648,30 @@ export default function SportsbookTerminalPage() {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [unitBankroll, setUnitBankroll] = useState<number>(25000);
   const [steamChime, setSteamChime] = useState<boolean>(false);
+  useEffect(() => {
+    try {
+      const savedBankroll = window.localStorage.getItem("dq_unit_bankroll");
+      if (savedBankroll) {
+        const parsed = Number(savedBankroll);
+        if (!Number.isNaN(parsed) && parsed >= 0) setUnitBankroll(parsed);
+      }
+      const savedChime = window.localStorage.getItem("dq_steam_chime");
+      if (savedChime === "1") setSteamChime(true);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("dq_unit_bankroll", String(unitBankroll));
+    } catch {}
+  }, [unitBankroll]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("dq_steam_chime", steamChime ? "1" : "0");
+    } catch {}
+  }, [steamChime]);
+
   const [activeTab, setActiveTab] = useState<"MARKETS" | "LIVE_FEED" | "RESULTS" | "SETTLED">("MARKETS");
   const [sortMode, setSortMode] = useState<BoardSortMode>("EDGE_DESC");
 
@@ -1463,7 +1487,7 @@ const latestTickMs = useMemo(() => {
                       <div>
                         <div className="text-xs font-extrabold text-neutral-950">Bharath Kumar</div>
                         <div className="text-[10px] font-mono text-emerald-700 font-semibold">
-                          Dream Quantum Pro ? Active
+                          Dream Quantum Pro • Active
                         </div>
                       </div>
                     </div>
@@ -1479,7 +1503,7 @@ const latestTickMs = useMemo(() => {
                         Unit Bankroll Sizing (?)
                       </span>
                       <span className="text-[10px] font-mono text-emerald-700 font-bold">
-                        1U = ?{Math.round(unitBankroll * 0.02).toLocaleString("en-IN")}
+                        1U = ₹{Math.round(unitBankroll * 0.02).toLocaleString("en-IN")}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1492,7 +1516,7 @@ const latestTickMs = useMemo(() => {
                         className="w-full rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1 text-xs font-mono font-bold text-neutral-900"
                       />
                       <span className="text-[10px] font-mono text-neutral-500 whitespace-nowrap">
-                        0.5U: ?{Math.round(unitBankroll * 0.01).toLocaleString("en-IN")}
+                        0.5U: ₹{Math.round(unitBankroll * 0.01).toLocaleString("en-IN")}
                       </span>
                     </div>
                   </div>
@@ -1538,7 +1562,7 @@ const latestTickMs = useMemo(() => {
                         }}
                         className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-neutral-900 border border-[#cbd5e1] shadow-2xs cursor-pointer text-center"
                       >
-                        ? Odds CSV
+                        ↓ Odds CSV
                       </button>
                       <button
                         type="button"
@@ -1548,7 +1572,7 @@ const latestTickMs = useMemo(() => {
                         }}
                         className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs cursor-pointer text-center"
                       >
-                        ? Results CSV
+                        ↓ Results CSV
                       </button>
                     </div>
                   </div>
