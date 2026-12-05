@@ -47,6 +47,7 @@ def main() -> int:
     g_code = run_step("dafabet_grader.py")
     cc_code = 0 if mode == "grade_only" else run_step("cricket_auto_runner.py")
     cg_code = run_step("cricket_grader.py")
+    ms_code = 0 if mode == "grade_only" else run_step("multi_sport_runner.py")
 
     cl_code = 0
     cleanup_script = BASE_DIR / "db_cleanup.py"
@@ -67,7 +68,7 @@ def main() -> int:
             cl_code = d_code
 
     n_code = run_step("notify_predictions.py")
-    return 0 if (c_code == 0 and g_code == 0 and cc_code == 0 and cg_code == 0 and cl_code == 0 and n_code == 0) else 1
+    return 0 if (c_code == 0 and g_code == 0 and cc_code == 0 and cg_code == 0 and ms_code == 0 and cl_code == 0 and n_code == 0) else 1
 
 
 if __name__ == "__main__":
