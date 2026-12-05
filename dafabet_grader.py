@@ -61,8 +61,20 @@ class VerifiedMatchScore(BaseModel):
     away_goals: int
 
 
+TEAM_ALIASES = {
+    "tochigi uva": "tochigi city",
+    "tochigi uva fc": "tochigi city",
+    "tochigi city fc": "tochigi city",
+}
+
+
+def normalize_team_name(name: str) -> str:
+    cleaned = " ".join((name or "").lower().strip().split())
+    return TEAM_ALIASES.get(cleaned, cleaned)
+
+
 def clean_team_tokens(name: str) -> set[str]:
-    words = re.findall(r"[a-z0-9]+", name.lower())
+    words = re.findall(r"[a-z0-9]+", normalize_team_name(name))
     return {w for w in words if w not in STRIP_WORDS and len(w) > 2}
 
 
