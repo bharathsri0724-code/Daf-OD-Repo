@@ -675,6 +675,70 @@ export default function SportsbookTerminalPage() {
     }
   }, []);
 
+  const [teamAliases, setTeamAliases] = useState<Array<{ from: string; to: string }>>([
+    { from: "Tochigi Uva FC", to: "Tochigi City FC" },
+  ]);
+  const [aliasFromInput, setAliasFromInput] = useState("");
+  const [aliasToInput, setAliasToInput] = useState("");
+  const [aliasCopied, setAliasCopied] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("dq_team_aliases_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setTeamAliases(
+            parsed.filter(
+              (item) =>
+                item &&
+                typeof item.from === "string" &&
+                typeof item.to === "string" &&
+                item.from.trim() &&
+                item.to.trim()
+            )
+          );
+        }
+      }
+    } catch {
+      // ignore localStorage read errors
+    }
+  }, []);
+
+  const saveTeamAliases = (next: Array<{ from: string; to: string }>) => {
+    setTeamAliases(next);
+    try {
+      window.localStorage.setItem("dq_team_aliases_v1", JSON.stringify(next));
+    } catch {
+      // ignore localStorage write errors
+    }
+  };
+
+  const handleAddAlias = () => {
+    const f = aliasFromInput.trim();
+    const t = aliasToInput.trim();
+    if (!f || !t) return;
+    const filtered = teamAliases.filter((a) => a.from.toLowerCase() !== f.toLowerCase());
+    saveTeamAliases([...filtered, { from: f, to: t }]);
+    setAliasFromInput("");
+    setAliasToInput("");
+  };
+
+  const handleRemoveAlias = (fromName: string) => {
+    saveTeamAliases(teamAliases.filter((a) => a.from !== fromName));
+  };
+
+  const handleCopyAliasJson = async () => {
+    const mapObj = Object.fromEntries(teamAliases.map((a) => [a.from, a.to]));
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(mapObj, null, 2));
+      setAliasCopied(true);
+      window.setTimeout(() => setAliasCopied(false), 2500);
+    } catch {
+      // ignore clipboard error
+    }
+  };
+
   const updateSignalGuard = (patch: Partial<typeof signalGuard>) => {
     setSignalGuard((prev) => {
       const next = { ...prev, ...patch };
@@ -2028,6 +2092,139 @@ const latestTickMs = useMemo(() => {
                         </div>
                       </div>
                     </div>
+                  </div>
+
+                  {/* 7D Rolling Edge Snapshot (In-Memory - Zero DB Load) */}
+                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-700">
+                        Rolling Edge Snapshot
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-mono font-bold">
+                        IN-MEMORY
+                      </span>
+                    </div>
+                    {(() => {
+                      const settled = Array.isArray(finishedMatches) ? finishedMatches : [];
+                      let wins = 0;
+                      let losses = 0;
+                      const leagueStats: Record<string, { w: number; l: number }> = {};
+
+                      for (const m of settled) {
+                        const row = m as unknown as Record<string, unknown>;
+                        const statusVal = String(row.result_status ?? row.status ?? row.outcome_result ?? "").toUpperCase();
+                        const isWin = statusVal === "WIN" || statusVal === "WON" || row.is_win === true;
+                        const isLoss = statusVal === "LOSS" || statusVal === "LOST" || row.is_win === false;
+                        if (!isWin && !isLoss) continue;
+                        if (isWin) wins += 1;
+                        if (isLoss) losses += 1;
+
+                        const lg = String(row.sport_title ?? row.league ?? "").trim();
+                        if (lg) {
+                          if (!leagueStats[lg]) leagueStats[lg] = { w: 0, l: 0 };
+                          if (isWin) leagueStats[lg].w += 1;
+                          if (isLoss) leagueStats[lg].l += 1;
+                        }
+                      }
+
+                      const total = wins + losses;
+                      const strikePct = total > 0 ? Math.round((wins / total) * 100) : 0;
+                      const topLeagueEntry = Object.entries(leagueStats)
+                        .filter(([, st]) => st.w + st.l >= 2)
+                        .sort((a, b) => b[1].w / (b[1].w + b[1].l) - a[1].w / (a[1].w + a[1].l))[0];
+
+                      return (
+                        <div className="space-y-1 text-[11px] font-mono text-neutral-700">
+                          <div className="flex items-center justify-between">
+                            <span>
+                              Record: <strong className="text-neutral-950">{wins}W-{losses}L</strong>
+                            </span>
+                            <span>
+                              Strike: <strong className="text-emerald-800">{total > 0 ? `${strikePct}%` : "N/A"}</strong>
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-neutral-500 truncate">
+                            Top League:{" "}
+                            <strong className="text-neutral-800">
+                              {topLeagueEntry
+                                ? `${topLeagueEntry[0]} (${topLeagueEntry[1].w}W-${topLeagueEntry[1].l}L)`
+                                : `${settled.length} settled loaded`}
+                            </strong>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Team-Alias Quick Mapper (localStorage - Zero DB Load) */}
+                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-700">
+                        Team-Alias Resolver ({teamAliases.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyAliasJson()}
+                        className="px-2 py-0.5 rounded bg-white hover:bg-neutral-100 border border-[#cbd5e1] text-[9px] font-mono font-bold text-neutral-800 cursor-pointer"
+                      >
+                        {aliasCopied ? "COPIED JSON" : "COPY JSON"}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1">
+                      <input
+                        type="text"
+                        placeholder="Scraper name..."
+                        value={aliasFromInput}
+                        onChange={(e) => setAliasFromInput(e.target.value)}
+                        className="rounded-lg bg-white border border-[#cbd5e1] px-2 py-1 text-[10px] font-mono text-neutral-900 focus:outline-none focus:border-amber-500"
+                      />
+                      <div className="flex gap-1">
+                        <input
+                          type="text"
+                          placeholder="Canonical..."
+                          value={aliasToInput}
+                          onChange={(e) => setAliasToInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddAlias();
+                            }
+                          }}
+                          className="w-full rounded-lg bg-white border border-[#cbd5e1] px-2 py-1 text-[10px] font-mono text-neutral-900 focus:outline-none focus:border-amber-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddAlias}
+                          className="px-2 rounded-lg bg-[#0b1118] text-amber-300 text-[10px] font-bold cursor-pointer"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+
+                    {teamAliases.length > 0 && (
+                      <div className="max-h-20 overflow-y-auto space-y-1 pr-0.5">
+                        {teamAliases.map((item) => (
+                          <div
+                            key={item.from}
+                            className="flex items-center justify-between gap-1 rounded bg-white border border-[#e2e8f0] px-2 py-0.5 text-[10px] font-mono text-neutral-800"
+                          >
+                            <span className="truncate">
+                              {item.from} &rarr; <strong>{item.to}</strong>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveAlias(item.from)}
+                              className="text-neutral-400 hover:text-rose-600 font-bold cursor-pointer px-1"
+                              title="Remove alias"
+                            >
+                              &times;
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   {/* Unique Feature 2: Quick Terminal Modes */}
