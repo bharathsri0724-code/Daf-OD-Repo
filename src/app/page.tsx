@@ -1669,6 +1669,10 @@ const SPORT_MARKETS: Record<SportFilter, { id: string; label: string }[]> = {
     });
   }, [liveScores, searchQuery, selectedSport]);
 
+  const liveFeatures = useMemo<LiveLineFeature[]>(() => {
+    return buildLiveLineFeatures(liveTicks);
+  }, [liveTicks]);
+
   const sportMatchCounts = useMemo(() => {
     const counts: Record<SportFilter, Set<string>> = {
       ALL: new Set<string>(),
@@ -1989,9 +1993,7 @@ const latestTickMs = useMemo(() => {
     return map;
   }, [livePredictions]);
 
-  const liveFeatures = useMemo<LiveLineFeature[]>(() => {
-    return buildLiveLineFeatures(liveTicks);
-  }, [liveTicks]);
+
 
   const liveTrackerItems = useMemo(() => {
     const getTierInfo = (lf: LiveLineFeature) => {
