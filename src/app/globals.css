@@ -6,7 +6,8 @@
 }
 
 /* Dream Quantum Terminal ? Scoped Dark Mode */
-.dq-dark {
+.dq-dark,
+.dq-dark > div {
   background-color: #060b12 !important;
   color: #f1f5f9 !important;
   color-scheme: dark;

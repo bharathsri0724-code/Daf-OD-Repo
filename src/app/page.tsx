@@ -1445,7 +1445,7 @@ const latestTickMs = useMemo(() => {
           <div className="relative flex items-center gap-2 justify-end flex-nowrap min-w-0">
             <button
               onClick={() => setAutoSync((v) => !v)}
-              className={`h-8 px-2.5 rounded-xl border text-[11px] font-mono font-semibold inline-flex items-center transition whitespace-nowrap ${
+              className={`h-7 px-2 rounded-lg border text-[10px] font-mono font-semibold inline-flex items-center transition whitespace-nowrap ${
                 autoSync
                   ? "bg-emerald-50 border-emerald-300 text-emerald-900"
                   : "bg-[#f1f5f9] border-[#cbd5e1] text-neutral-600"
@@ -1456,7 +1456,7 @@ const latestTickMs = useMemo(() => {
 
             <button
               onClick={fetchMarketData}
-              className="h-8 inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2.5 text-[11px] font-semibold text-neutral-900 transition whitespace-nowrap"
+              className="h-7 inline-flex items-center gap-1 rounded-lg bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2 text-[10px] font-semibold text-neutral-900 transition whitespace-nowrap cursor-pointer"
             >
               <IconRefresh spinning={loadingData} />
               Sync
@@ -1466,7 +1466,7 @@ const latestTickMs = useMemo(() => {
             <button
               type="button"
               onClick={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
-              className="h-8 inline-flex items-center gap-1 rounded-xl bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2.5 text-[11px] font-semibold text-neutral-900 transition whitespace-nowrap cursor-pointer"
+              className="h-7 inline-flex items-center gap-1 rounded-lg bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2 text-[10px] font-semibold text-neutral-900 transition whitespace-nowrap cursor-pointer"
               title="Switch between Dark and Light terminal theme"
             >
               <span>{themeMode === "dark" ? "\u2600" : "\u263e"}</span>
