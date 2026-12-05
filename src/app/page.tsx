@@ -1358,7 +1358,7 @@ const latestTickMs = useMemo(() => {
       <header className="border-b border-[#cbd5e1] bg-[#f8fafc] px-5 py-3 flex flex-col gap-1.5.5 shadow-2xs">
         <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-3">
           <div className="flex items-center gap-3 justify-self-start">
-            <div className="h-9 w-9 rounded-xl bg-neutral-900 text-white flex items-center justify-center font-mono font-bold text-xs">
+            <div className="h-9 w-9 rounded-xl bg-neutral-900 text-white flex items-center justify-center font-mono font-bold text-[11px]">
               DQ
             </div>
             <div>
@@ -1405,7 +1405,7 @@ const latestTickMs = useMemo(() => {
             <button
               type="button"
               onClick={() => void downloadOddsHistoryCsv()}
-              className="h-8 inline-flex items-center whitespace-nowrap shrink-0 px-3 rounded-xl text-xs font-bold bg-white hover:bg-neutral-50 text-neutral-800 border border-[#cbd5e1] shadow-2xs cursor-pointer"
+              className="h-8 inline-flex items-center whitespace-nowrap shrink-0 px-2 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-neutral-800 border border-[#cbd5e1] shadow-2xs cursor-pointer"
               title="Download full Dafabet odds history CSV"
             >
               Odds CSV
@@ -1413,21 +1413,21 @@ const latestTickMs = useMemo(() => {
             <button
               type="button"
               onClick={() => void downloadSettledResultsCsv()}
-              className="h-8 inline-flex items-center whitespace-nowrap shrink-0 px-3 rounded-xl text-xs font-bold bg-white hover:bg-neutral-50 text-emerald-900 border border-emerald-300 shadow-2xs cursor-pointer"
+              className="h-8 inline-flex items-center whitespace-nowrap shrink-0 px-2 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-emerald-900 border border-emerald-300 shadow-2xs cursor-pointer"
               title="Download graded match results & line outcomes CSV"
             >
               Results CSV
             </button>
             <button
               onClick={fetchMarketData}
-              className="h-8 inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-3 text-xs font-semibold text-neutral-900 transition"
+              className="h-8 inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2 text-[11px] font-semibold text-neutral-900 transition"
             >
               <IconRefresh spinning={loadingData} />
               Sync
             </button>
             <button
               onClick={handleLogout}
-              className="h-8 inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 px-3 text-xs font-semibold transition"
+              className="h-8 inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 px-2 text-[11px] font-semibold transition"
             >
               <IconLogout />
               Logout
