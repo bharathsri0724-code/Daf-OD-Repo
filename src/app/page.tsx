@@ -1526,7 +1526,7 @@ const latestTickMs = useMemo(() => {
               "radial-gradient(circle at center, rgba(0,0,0,1) 52%, rgba(0,0,0,0) 85%)",
           }}
         />
-      </div>
+      
 
 
           <CollapsibleCalendarPicker
