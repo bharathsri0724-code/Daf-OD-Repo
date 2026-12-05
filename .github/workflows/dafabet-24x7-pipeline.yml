@@ -2,7 +2,7 @@ name: Real-Live 24x7 Grader Pipeline
 
 on:
   schedule:
-    - cron: "0 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -16,7 +16,7 @@ on:
 
 concurrency:
   group: dafabet-24x7-pipeline
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   collect-and-grade:
