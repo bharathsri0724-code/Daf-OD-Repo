@@ -3771,9 +3771,11 @@ const latestTickMs = useMemo(() => {
 {!isMiddleBoardCollapsed && (
           <>
                     {leagueGroups.length === 0 ? (
-            <div className="rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-8 text-center text-xs text-neutral-600 shadow-2xs">
+            {activeTab !== "LIVE_FEED" && activeTab !== "IN_PLAY" && (
+<div className="rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-8 text-center text-xs text-neutral-600 shadow-2xs">
               No matching Dafabet Over/Under matches found for the active tab, window, date, or filters.
             </div>
+)}
           ) : (
             <div className="space-y-2.5">
               {leagueGroups.filter((group) => {
