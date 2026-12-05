@@ -1379,14 +1379,14 @@ const latestTickMs = useMemo(() => {
 
           <div className="justify-self-center flex items-center justify-center">
             <div className="h-12 w-28 rounded-xl bg-[#071521] border border-amber-400/70 shadow-xs overflow-hidden flex items-center justify-center">
-                            <div className="relative h-16 w-36 sm:h-20 sm:w-44 overflow-hidden rounded-xl bg-[#07131d] ring-1 ring-amber-400/60 shadow-md shrink-0">
+                                          <div className="relative h-20 w-44 sm:h-24 sm:w-52 overflow-hidden rounded-xl bg-[#07131d] ring-1 ring-amber-400/60 shadow-md shrink-0">
                 <video
                   src="/brand-crest.mp4"
                   autoPlay
                   loop
                   muted
                   playsInline
-                  className="h-full w-full object-cover scale-110"
+                  className="h-full w-full object-contain scale-125"
                 />
               </div>
             </div>
