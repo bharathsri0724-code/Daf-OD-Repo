@@ -1358,12 +1358,9 @@ const latestTickMs = useMemo(() => {
       <header className="border-b border-[#cbd5e1] bg-[#f8fafc] px-5 py-1.5 flex flex-col gap-1.5.5 shadow-2xs">
         <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-3">
           <div className="flex items-center gap-3 justify-self-start">
-            <div className="h-9 w-9 rounded-xl bg-neutral-900 text-white flex items-center justify-center font-mono font-bold text-[11px]">
-              DQ
-            </div>
             <div>
               <div className="text-lg sm:text-xl font-extrabold tracking-wide text-neutral-950">
-                <span className="inline-flex h-10 w-16 items-center justify-center overflow-hidden rounded-md bg-[#0c1117] border border-amber-400/50 mr-2.5 align-middle shrink-0"><img src="/dream-quantum-logo.png" alt="Dream Quantum Terminal" className="h-full w-full object-contain block" /></span><span className="inline-flex h-10 w-16 items-center justify-center overflow-hidden rounded-md bg-[#0b1118] ring-1 ring-amber-400/60 mr-2 align-middle shrink-0"><img src="/dream-quantum-emblem.png" alt="Dream Quantum Terminal" className="h-full w-full object-contain block" /></span>DREAM QUANTUM TERMINAL
+                DREAM QUANTUM TERMINAL
               </div>
               <div className="text-[11px] text-neutral-600">
                 Dafabet Totals, Live Feed & Match Results ·{" "}
