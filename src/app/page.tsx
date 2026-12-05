@@ -3181,6 +3181,9 @@ const latestTickMs = useMemo(() => {
                 </div>
               </div>
 
+              {!isLiveSectionCollapsed && (
+                <>
+
 {activeTab === "IN_PLAY" && (
                 <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                   {(
@@ -3403,9 +3406,11 @@ const latestTickMs = useMemo(() => {
                   })}
                 </div>
               )}
+                </>
+              )}
             </div>
 
-
+            {!isLiveSectionCollapsed && (
             <div className="rounded-2xl bg-white border border-[#cbd5e1] p-4 shadow-2xs space-y-3">
               {activeLiveScoresList.length === 0 ? (
                 <div className="text-xs text-neutral-600 py-2">
@@ -3461,6 +3466,7 @@ const latestTickMs = useMemo(() => {
                 </div>
               )}
             </div>
+            )}
             </>
           )}
 
