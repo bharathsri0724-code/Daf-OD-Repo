@@ -499,9 +499,11 @@ function LineAnatomyBar({ line }: { line: LineFeature }) {
 function OddsSparkline({ values }: { values: number[] }) {
   if (!values || values.length < 2) {
     return (
-      <div className="text-[11px] text-neutral-500">
+      {selectedSport !== "ALL" && (
+<div className="text-[11px] text-neutral-500">
         Single snapshot captured — more ticks plot drift curve.
       </div>
+          )}
     );
   }
   const min = Math.min(...values);
@@ -1103,56 +1105,58 @@ function SportBadgeIcon({ sport }: { sport: SportFilter }) {
   switch (sport) {
     case "FOOTBALL":
       return (
-        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="12" cy="12" r="9" />
-          <polygon points="12 7 16 10 14.5 15 9.5 15 8 10" />
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="9.5" fill="#10b981" stroke="#047857" strokeWidth="1.5" />
+          <polygon points="12 7 16.2 10 14.6 15 9.4 15 7.8 10" fill="#ffffff" />
+          <path d="M12 2.5V7M20.5 9L16.2 10M17.5 19.5L14.6 15M6.5 19.5L9.4 15M3.5 9L7.8 10" stroke="#ecfdf5" strokeWidth="1.3" />
         </svg>
       );
     case "CRICKET":
       return (
-        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M14 4l6 6-9 9-6-6 9-9z" />
-          <path d="M5 19l-2 2" />
-          <circle cx="18" cy="18" r="2" />
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none">
+          <path d="M14.5 3.5l6 6-8.8 8.8-6-6 8.8-8.8z" fill="#f59e0b" stroke="#b45309" strokeWidth="1.4" />
+          <path d="M5.7 18.3L3 21" stroke="#78350f" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="18.2" cy="18.2" r="2.6" fill="#ef4444" stroke="#991b1b" strokeWidth="1.2" />
         </svg>
       );
     case "TENNIS":
       return (
-        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M6 5.5c3.5 3.5 3.5 9.5 0 13" />
-          <path d="M18 5.5c-3.5 3.5-3.5 9.5 0 13" />
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="9.5" fill="#a3e635" stroke="#4d7c0f" strokeWidth="1.5" />
+          <path d="M6.2 5.3c3.4 3.6 3.4 9.8 0 13.4" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M17.8 5.3c-3.4 3.6-3.4 9.8 0 13.4" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
       );
     case "BASKETBALL":
       return (
-        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M3 12h18M12 3v18" />
-          <path d="M5.5 6.5c3.5 3.5 3.5 7.5 0 11" />
-          <path d="M18.5 6.5c-3.5 3.5-3.5 7.5 0 11" />
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="9.5" fill="#f97316" stroke="#9a3412" strokeWidth="1.5" />
+          <path d="M2.8 12h18.4M12 2.8v18.4" stroke="#431407" strokeWidth="1.3" />
+          <path d="M5.6 6.2c3.4 3.6 3.4 8 0 11.6" stroke="#431407" strokeWidth="1.3" />
+          <path d="M18.4 6.2c-3.4 3.6-3.4 8 0 11.6" stroke="#431407" strokeWidth="1.3" />
         </svg>
       );
     case "TABLE_TENNIS":
       return (
-        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="10" cy="10" r="6" />
-          <path d="M14.5 14.5L20 20" />
-          <circle cx="19" cy="7" r="2" />
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none">
+          <circle cx="10" cy="10" r="6.5" fill="#f43f5e" stroke="#9f1239" strokeWidth="1.4" />
+          <path d="M14.6 14.6L19.8 19.8" stroke="#d97706" strokeWidth="2.6" strokeLinecap="round" />
+          <circle cx="19" cy="6.5" r="2.3" fill="#fbbf24" stroke="#b45309" strokeWidth="1.1" />
         </svg>
       );
     case "ICE_HOCKEY":
       return (
-        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M4 5l9 13h6v-3h-4.5L7 4" />
-          <ellipse cx="17" cy="20" rx="3" ry="1.5" />
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none">
+          <path d="M4.5 4.5l8.8 13.5H19v-3h-4.2L7.2 3.5" fill="#38bdf8" stroke="#0369a1" strokeWidth="1.4" strokeLinejoin="round" />
+          <ellipse cx="17.2" cy="20" rx="3.4" ry="1.6" fill="#1e293b" stroke="#0f172a" strokeWidth="1.2" />
         </svg>
       );
     default:
       return (
-        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="9.5" fill="#6366f1" stroke="#3730a3" strokeWidth="1.5" />
+          <ellipse cx="12" cy="12" rx="4.5" ry="9.2" stroke="#a5f3fc" strokeWidth="1.3" />
+          <path d="M2.8 12h18.4" stroke="#a5f3fc" strokeWidth="1.3" />
         </svg>
       );
   }
