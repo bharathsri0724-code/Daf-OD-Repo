@@ -3156,53 +3156,6 @@ const latestTickMs = useMemo(() => {
         <section className="lg:col-span-6 space-y-3">
           {(activeTab === "LIVE_FEED" || activeTab === "IN_PLAY") && (
             <>
-            <div className="rounded-2xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 shadow-2xs flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] font-mono font-extrabold uppercase tracking-wider text-neutral-600 mr-1">
-                  {activeTab === "IN_PLAY" ? "In-Play Games:" : "Live Feed Games:"}
-                </span>
-                {SPORT_OPTIONS.map((sp) => {
-                  const isActive = selectedSport === sp.id;
-                  const count =
-                    sp.id === "ALL"
-                      ? liveTrackerItems.length
-                      : liveTrackerItems.filter(
-                          ({ lf }) => detectSport((lf as { sport?: string }).sport, lf.league) === sp.id
-                        ).length;
-                  return (
-                    <button
-                      key={`top-live-${sp.id}`}
-                      type="button"
-                      onClick={() => {
-                        setSelectedSport(sp.id);
-                        if (activeTab === "IN_PLAY") {
-                          setIsInPlayCollapsed(false);
-                        } else {
-                          setIsLiveFeedCollapsed(false);
-                        }
-                        if (sp.id !== "ALL") {
-                          setExpandedLiveGroups((prev) => ({ ...prev, [sp.id]: true }));
-                        }
-                      }}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border transition whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
-                        isActive
-                          ? "bg-neutral-900 text-white border-neutral-950 shadow-2xs"
-                          : "bg-[#f8fafc] text-neutral-800 border-[#cbd5e1] hover:bg-neutral-100"
-                      }`}
-                    >
-                      <span>{sp.label}</span>
-                      <span
-                        className={`px-1.5 py-0.2 rounded text-[10px] font-mono tabular-nums ${
-                          isActive ? "bg-white/20 text-white" : "bg-neutral-200/80 text-neutral-700"
-                        }`}
-                      >
-                        {count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
             <div className="mb-4 rounded-2xl bg-white border border-[#cbd5e1] p-4 shadow-2xs space-y-3">
               <div className="flex items-center justify-between flex-nowrap gap-1.5">
                 <div className="flex items-center gap-1.5">
