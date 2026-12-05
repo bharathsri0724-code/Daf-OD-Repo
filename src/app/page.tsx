@@ -1622,7 +1622,7 @@ const SPORT_MARKETS: Record<SportFilter, { id: string; label: string }[]> = {
       }
     }
     return map;
-  }, [allFeatures, liveFeatures, liveScores]);
+  }, [allFeatures, liveScores]);
 
   const availableDates = useMemo(() => {
     const counts = new Map<string, number>();
