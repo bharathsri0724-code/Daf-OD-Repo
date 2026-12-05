@@ -318,9 +318,8 @@ function CollapsibleCalendarPicker({
           <span>Calendar & Dates</span>
           <span>{isOpen ? "Hide ?" : "Expand ?"}</span>
         </button>
-          </div>
-            </div>
-          </div>
+      </div>
+    </div>
 
           <div className="justify-self-center flex items-center justify-center">
             <div className="h-12 w-28 rounded-xl bg-[#071521] border border-amber-400/70 shadow-xs overflow-hidden flex items-center justify-center">
