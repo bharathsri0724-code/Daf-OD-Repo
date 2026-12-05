@@ -1997,10 +1997,19 @@ const latestTickMs = useMemo(() => {
           activeLiveScoresList
         );
         const matchesActiveFeed = Boolean(liveMatch?.isLive) || Boolean(matchedActiveScore?.isLive);
-        if (
-          selectedSport !== "ALL" &&
-          detectSport((lf as { sport?: string }).sport, matchedActiveScore?.leagueName || liveMatch?.leagueName) !== selectedSport
-        ) {
+        const itemSport = detectSport(
+          (lf as { sport?: string }).sport,
+          [
+            lf.league,
+            matchedActiveScore?.leagueName,
+            liveMatch?.leagueName,
+            lf.home_team,
+            lf.away_team,
+          ]
+            .filter(Boolean)
+            .join(" | ")
+        );
+        if (selectedSport !== "ALL" && itemSport !== selectedSport) {
           return false;
         }
         if (
@@ -2045,7 +2054,7 @@ const latestTickMs = useMemo(() => {
         if (Math.abs(winDiff) >= 0.1) return winDiff;
         return (Number(b.lf.edge_pct) || 0) - (Number(a.lf.edge_pct) || 0);
       });
-  }, [activeLiveScoresList, activeTab, liveFeatures, livePredictionMap, liveScoreByMatchId, liveScores, selectedPredictionFilter, selectedSide]);
+  }, [activeLiveScoresList, activeTab, liveFeatures, livePredictionMap, liveScoreByMatchId, liveScores, selectedPredictionFilter, selectedSide, selectedSport]);
 
   if (!authReady) {
     return (
