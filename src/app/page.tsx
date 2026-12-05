@@ -1184,38 +1184,22 @@ function matchesSelectedMarket(
   return mt === selectedMarket;
 }
 
-function detectSport(rawSport?: string | null, rawLeague?: string | null): SportFilter {
-  const s = `${rawSport || ""} ${rawLeague || ""}`.toLowerCase();
-  if (s.includes("simulated reality") || s.includes("virtual cricket") || s.includes("electronic league") || /\bsrl\b/.test(s)) {
-    return "FOOTBALL";
-  }
-  if (s.includes("[cricket]")) {
-    return "CRICKET";
-  }
-  if (s.includes("table tennis") || /\btt\b/.test(s) || s.includes("setka") || s.includes("liga pro")) {
-    return "TABLE_TENNIS";
-  }
-  if (s.includes("ice hockey") || /\bnhl\b|\bkhl\b|\bshl\b|\bliiga\b|\bdel\b/.test(s)) {
+function detectSport(sport?: string, league?: string): SportFilter {
+  const s = `${sport || ""} ${league || ""}`.toUpperCase();
+  if (s.includes("[ICE_HOCKEY]") || s.includes("ICE_HOCKEY") || s.includes("ICE HOCKEY") || /(NHL|KHL|SHL|LIIGA|MESTIS|EHL|EXTRALIGA|DEL|NL|ICEHOCKEY)/.test(s)) {
     return "ICE_HOCKEY";
   }
-  if (s.includes("cricket") || /\bt20\b|\bodi\b|\btest\b|\bipl\b|\bbbl\b|\bwbbl\b|\bhjs\b|\bvht\b/.test(s)) {
-    return "CRICKET";
+  if (s.includes("[TABLE_TENNIS]") || s.includes("TABLE_TENNIS") || s.includes("TABLE TENNIS") || /(TT CUP|SETKA CUP|LIGA PRO|WIN CUP)/.test(s)) {
+    return "TABLE_TENNIS";
   }
-  if (s.includes("tennis") || /\batp\b|\bwta\b|\bitf\b|\bchallenger\b/.test(s)) {
-    return "TENNIS";
-  }
-  if (s.includes("basketball") || /\bnba\b|\beuroleague\b|\bfiba\b|\bnbl\b/.test(s)) {
+  if (s.includes("[BASKETBALL]") || s.includes("BASKETBALL") || /(NBA|WNBA|EUROLEAGUE|EUROCUP|FIBA|BBL|ACB|NBL)/.test(s)) {
     return "BASKETBALL";
   }
-  if (
-    s.includes("football") ||
-    s.includes("soccer") ||
-    s.includes("serie ") ||
-    s.includes("ligue ") ||
-    s.includes("bundesliga") ||
-    s.includes("premier")
-  ) {
-    return "FOOTBALL";
+  if (s.includes("[TENNIS]") || s.includes("TENNIS") || /(ATP|WTA|ITF|CHALLENGER|DAVIS CUP|BILLIE JEAN)/.test(s)) {
+    return "TENNIS";
+  }
+  if (s.includes("[CRICKET]") || s.includes("CRICKET") || /(T20|ODI|TEST|IPL|BBL|WBBL|PSL|CPL|SA20|ILT20|BIG BASH|SUPER SMASH|PLUNKET|VIJAY HAZARE|RANJI|SYED MUSHTAQ)/.test(s)) {
+    return "CRICKET";
   }
   return "FOOTBALL";
 }
