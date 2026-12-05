@@ -6,3 +6,11 @@ __pycache__/
 # Local data & UI concept reference
 data/
 Odds Prediction App – UI Concept.pdf
+
+# Local secrets & build artifacts
+.env
+.env.*
+!.env.example
+node_modules/
+tsconfig.tsbuildinfo
+*.py[cod]

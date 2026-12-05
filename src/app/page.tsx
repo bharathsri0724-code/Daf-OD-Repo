@@ -644,7 +644,22 @@ export default function SportsbookTerminalPage() {
   const [expandedLeagues, setExpandedLeagues] = useState<Record<string, boolean>>({});
   const [expandedMatchIds, setExpandedMatchIds] = useState<Record<string, boolean>>({});
   const [loadingData, setLoadingData] = useState(false);
-  const [autoSync, setAutoSync] = useState(false);
+  const [autoSync, setAutoSync] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem("dream_quantum_auto_sync") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("dream_quantum_auto_sync", autoSync ? "1" : "0");
+    } catch {
+      // ignore storage quota or privacy mode errors
+    }
+  }, [autoSync]);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [unitBankroll, setUnitBankroll] = useState<number>(25000);
   const [steamChime, setSteamChime] = useState<boolean>(false);
@@ -1076,7 +1091,11 @@ export default function SportsbookTerminalPage() {
     }
   }
 
+  const fetchingMarketRef = useRef(false);
+
   async function fetchMarketData() {
+    if (fetchingMarketRef.current) return;
+    fetchingMarketRef.current = true;
     setLoadingData(true);
     try {
       const [
@@ -1127,6 +1146,7 @@ export default function SportsbookTerminalPage() {
       setNowMs(Date.now());
       await fetchLiveScores();
     } finally {
+      fetchingMarketRef.current = false;
       setLoadingData(false);
     }
   }
