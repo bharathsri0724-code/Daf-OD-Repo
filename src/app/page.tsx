@@ -3295,6 +3295,78 @@ const latestTickMs = useMemo(() => {
                     {activeTab === "IN_PLAY" ? "In-Play Live Matches" : "Live Feed Odds Tracker"} ({liveTrackerItems.length} lines)
                   </h2>
                 </div>
+          {(activeTab === "IN_PLAY" || activeTab === "LIVE_FEED") && (
+            <div className="mb-3 rounded-xl border border-emerald-500/30 bg-white/95 p-3 shadow-sm dark:bg-neutral-900/95">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+                  <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
+                  <span>
+                    {activeTab === "IN_PLAY" ? "In-Play Games" : "Live Feed Games"} (
+                    {Math.max(liveTrackerItems.length, activeLiveScoresList.length)})
+                  </span>
+                </div>
+                <span className="text-[11px] text-neutral-500">
+                  {selectedSport === "ALL" ? "All Sports" : selectedSport}
+                </span>
+              </div>
+              {liveTrackerItems.length > 0 || activeLiveScoresList.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                  {liveTrackerItems.slice(0, 24).map((item, idx) => {
+                    const sp = resolveItemSport(
+                      (item.lf as { sport?: string }).sport,
+                      item.lf.league,
+                      item.lf.home_team,
+                      item.lf.away_team
+                    );
+                    return (
+                      <button
+                        key={item.lf.key || `${item.lf.match_id}-${idx}`}
+                        type="button"
+                        onClick={() => setSelectedLineKey(item.lf.key)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-left text-[11px] font-medium text-neutral-800 hover:border-emerald-500/50 hover:bg-emerald-50/60 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-200"
+                      >
+                        <SportBadgeIcon sport={sp} />
+                        <span className="truncate max-w-[220px]">
+                          {item.lf.home_team} vs {item.lf.away_team}
+                        </span>
+                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                          {item.lf.outcome_name} {item.lf.point} @{Number(item.lf.curr_odds).toFixed(2)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {liveTrackerItems.length === 0 &&
+                    activeLiveScoresList.slice(0, 24).map((sc, idx) => {
+                      const sp = resolveItemSport(
+                        (sc as { sport?: string }).sport,
+                        sc.leagueName,
+                        sc.homeTeam,
+                        sc.awayTeam
+                      );
+                      return (
+                        <div
+                          key={`${sc.homeTeam}-${sc.awayTeam}-${idx}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-neutral-800 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-200"
+                        >
+                          <SportBadgeIcon sport={sp} />
+                          <span className="truncate max-w-[220px]">
+                            {sc.homeTeam} vs {sc.awayTeam}
+                          </span>
+                          <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+                            LIVE
+                          </span>
+                        </div>
+                      );
+                    })}
+                </div>
+              ) : (
+                <div className="text-[11px] text-neutral-500">
+                  No active live games match the current filter.
+                </div>
+              )}
+            </div>
+          )}
+
                 <div className="flex items-center gap-2.5">
                   <span className="text-[11px] font-mono text-neutral-500 hidden sm:inline">
                     Strong &gt; Value &gt; Hold &gt; Avoid
