@@ -650,6 +650,42 @@ export default function SportsbookTerminalPage() {
   const [steamChime, setSteamChime] = useState<boolean>(false);
   const [copiedSignals, setCopiedSignals] = useState<boolean>(false);
   const [themeMode, setThemeMode] = useState<"light" | "dark">("dark");
+  const [signalGuard, setSignalGuard] = useState<{
+    minWinPct: number;
+    minSample: number;
+  }>({
+    minWinPct: 70,
+    minSample: 5,
+  });
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("dq_signal_guard_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          setSignalGuard({
+            minWinPct: [0, 70, 75, 80].includes(Number(parsed.minWinPct)) ? Number(parsed.minWinPct) : 70,
+            minSample: [1, 5, 8, 10].includes(Number(parsed.minSample)) ? Number(parsed.minSample) : 5,
+          });
+        }
+      }
+    } catch {
+      // ignore localStorage read errors
+    }
+  }, []);
+
+  const updateSignalGuard = (patch: Partial<typeof signalGuard>) => {
+    setSignalGuard((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        window.localStorage.setItem("dq_signal_guard_v1", JSON.stringify(next));
+      } catch {
+        // ignore localStorage write errors
+      }
+      return next;
+    });
+  };
   const [tgState, setTgState] = useState<{
     loading: boolean;
     sending: boolean;
@@ -677,8 +713,11 @@ export default function SportsbookTerminalPage() {
         ),
       ].join("\n");
     };
-    const p12 = patternAlerts.filter((a) => a.hoursToKickoff <= 12);
-    const p24 = patternAlerts.filter((a) => a.hoursToKickoff > 12 && a.hoursToKickoff <= 24);
+    const qualifiedAlerts = patternAlerts.filter(
+      (a) => a.winRatioPct >= signalGuard.minWinPct && a.wins + a.losses >= signalGuard.minSample
+    );
+    const p12 = qualifiedAlerts.filter((a) => a.hoursToKickoff <= 12);
+    const p24 = qualifiedAlerts.filter((a) => a.hoursToKickoff > 12 && a.hoursToKickoff <= 24);
     return [
       "Dream Quantum Terminal ? 12H/24H Signals",
       formatList("12H Window", p12),
@@ -1934,6 +1973,60 @@ const latestTickMs = useMemo(() => {
                       >
                         {tgState.sending ? "Pushing..." : "? Push 12H/24H"}
                       </button>
+                    </div>
+                  </div>
+
+                  {/* Signal Conviction Guardrail (localStorage - Zero DB Load) */}
+                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-700">
+                        Signal Conviction Floor
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-mono font-bold">
+                        {signalGuard.minWinPct > 0 ? `?${signalGuard.minWinPct}%` : "ALL"} &bull; ?{signalGuard.minSample}G
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[9px] font-mono uppercase text-neutral-500">Min Win %</span>
+                        <div className="flex items-center gap-1">
+                          {[0, 70, 75, 80].map((pct) => (
+                            <button
+                              key={pct}
+                              type="button"
+                              onClick={() => updateSignalGuard({ minWinPct: pct })}
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border cursor-pointer transition ${
+                                signalGuard.minWinPct === pct
+                                  ? "bg-[#0b1118] text-amber-300 border-amber-400/60"
+                                  : "bg-white text-neutral-700 border-[#cbd5e1] hover:bg-neutral-100"
+                              }`}
+                            >
+                              {pct === 0 ? "All" : `${pct}%`}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[9px] font-mono uppercase text-neutral-500">Min Sample</span>
+                        <div className="flex items-center gap-1">
+                          {[1, 5, 8, 10].map((cnt) => (
+                            <button
+                              key={cnt}
+                              type="button"
+                              onClick={() => updateSignalGuard({ minSample: cnt })}
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border cursor-pointer transition ${
+                                signalGuard.minSample === cnt
+                                  ? "bg-[#0b1118] text-emerald-300 border-emerald-400/60"
+                                  : "bg-white text-neutral-700 border-[#cbd5e1] hover:bg-neutral-100"
+                              }`}
+                            >
+                              {cnt === 1 ? "Any" : `${cnt}G`}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   </div>
 
