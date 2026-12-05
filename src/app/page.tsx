@@ -1179,6 +1179,53 @@ function formatGameMarketTag(
   return `O/U ? ${dir}${ptStr}`.trim();
 }
 
+function resolveLiveTimeAndScore(
+  matchId: string | number | null | undefined,
+  homeTeam: string | null | undefined,
+  awayTeam: string | null | undefined,
+  liveScoreByMatchId: Map<string, { isLive?: boolean; score?: string; clock?: string; statusText?: string; homeTeam?: string; awayTeam?: string }>,
+  activeLiveScoresList: Array<{ matchId?: string; homeTeam?: string; awayTeam?: string; score?: string; clock?: string; statusText?: string; isLive?: boolean }>
+): { liveTime: string | null; liveScore: string | null } {
+  const norm = (s?: string | null) =>
+    String(s || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+
+  const hNorm = norm(homeTeam);
+  const aNorm = norm(awayTeam);
+  const mid = String(matchId || "").trim();
+
+  let found: { score?: string; clock?: string; statusText?: string; isLive?: boolean } | null = null;
+  if (mid && liveScoreByMatchId.has(mid)) {
+    found = liveScoreByMatchId.get(mid) || null;
+  }
+  if (!found && (hNorm || aNorm)) {
+    for (const sc of activeLiveScoresList) {
+      const sh = norm(sc.homeTeam);
+      const sa = norm(sc.awayTeam);
+      if (
+        (hNorm && aNorm && ((sh.includes(hNorm) && sa.includes(aNorm)) || (hNorm.includes(sh) && aNorm.includes(sa)))) ||
+        (mid && sc.matchId && String(sc.matchId) === mid)
+      ) {
+        found = sc;
+        break;
+      }
+    }
+  }
+
+  if (!found) {
+    return { liveTime: null, liveScore: null };
+  }
+
+  const rawClock = String(found.clock || found.statusText || "").trim();
+  const liveTime = rawClock ? (rawClock.toUpperCase().startsWith("LIVE") ? rawClock : `LIVE ${rawClock}`) : "LIVE";
+  const rawScore = String(found.score || "").trim();
+  const liveScore = rawScore || null;
+
+  return { liveTime, liveScore };
+}
+
 function SportBadgeIcon({ sport }: { sport: SportFilter }) {
   switch (sport) {
     case "FOOTBALL":
