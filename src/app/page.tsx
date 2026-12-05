@@ -677,6 +677,7 @@ export default function SportsbookTerminalPage() {
   const [expandedLeagues, setExpandedLeagues] = useState<Record<string, boolean>>({});
   const [expandedMatchIds, setExpandedMatchIds] = useState<Record<string, boolean>>({});
   const [activeRunningGameId, setActiveRunningGameId] = useState<string | null>(null);
+  const [liveTierFilter, setLiveTierFilter] = useState<"ALL" | "STRONG" | "VALUE" | "HOLD" | "AVOID">("ALL");
   const [loadingData, setLoadingData] = useState(false);
   const [autoSync, setAutoSync] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -3373,6 +3374,35 @@ const latestTickMs = useMemo(() => {
                   </h2>
                 </div>
           {(activeTab === "IN_PLAY" || activeTab === "LIVE_FEED") && (() => {
+            const resolvePredictionBadge = (edgePct: number, oddsVal: number) => {
+              if (edgePct <= -5 || oddsVal < 1.25) {
+                return {
+                  key: "AVOID" as const,
+                  label: "Avoid",
+                  cls: "bg-rose-500/15 text-rose-700 dark:text-rose-300",
+                };
+              }
+              if (edgePct >= 8) {
+                return {
+                  key: "STRONG" as const,
+                  label: "Strong",
+                  cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                };
+              }
+              if (edgePct >= 2) {
+                return {
+                  key: "VALUE" as const,
+                  label: "Value",
+                  cls: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+                };
+              }
+              return {
+                key: "HOLD" as const,
+                label: "Hold",
+                cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+              };
+            };
+
             const filteredLiveGames = liveTrackerItems.filter((item) => {
               const sp = resolveItemSport(
                 (item.lf as { sport?: string }).sport,
@@ -3381,16 +3411,33 @@ const latestTickMs = useMemo(() => {
                 item.lf.away_team
               );
               if (selectedSport !== "ALL" && sp !== selectedSport) return false;
-              return matchesSelectedMarket(
-                selectedMarket,
-                (item.lf as { market_type?: string }).market_type,
-                item.lf.outcome_name,
-                item.lf.point
-              );
+              if (
+                !matchesSelectedMarket(
+                  selectedMarket,
+                  (item.lf as { market_type?: string }).market_type,
+                  item.lf.outcome_name,
+                  item.lf.point
+                )
+              ) {
+                return false;
+              }
+              if (selectedSide !== "ALL") {
+                const outLower = String(item.lf.outcome_name || "").toLowerCase();
+                if (selectedSide === "Over" && !outLower.includes("over")) return false;
+                if (selectedSide === "Under" && !outLower.includes("under")) return false;
+              }
+              if (liveTierFilter !== "ALL") {
+                const badge = resolvePredictionBadge(
+                  Number(item.lf.edge_pct || 0),
+                  Number(item.lf.curr_odds || 1.8)
+                );
+                if (badge.key !== liveTierFilter) return false;
+              }
+              return true;
             });
 
             const fallbackScores =
-              filteredLiveGames.length === 0
+              filteredLiveGames.length === 0 && liveTierFilter === "ALL"
                 ? activeLiveScoresList.filter((sc) => {
                     const sp = resolveItemSport(
                       (sc as { sport?: string }).sport,
@@ -3404,19 +3451,6 @@ const latestTickMs = useMemo(() => {
 
             const totalCount =
               filteredLiveGames.length > 0 ? filteredLiveGames.length : fallbackScores.length;
-
-            const resolvePredictionBadge = (edgePct: number, oddsVal: number) => {
-              if (edgePct <= -5 || oddsVal < 1.25) {
-                return { label: "Avoid", cls: "bg-rose-500/15 text-rose-700 dark:text-rose-300" };
-              }
-              if (edgePct >= 8) {
-                return { label: "Strong", cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" };
-              }
-              if (edgePct >= 2) {
-                return { label: "Value", cls: "bg-sky-500/15 text-sky-700 dark:text-sky-300" };
-              }
-              return { label: "Hold", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300" };
-            };
 
             const buildGameMarkets = (
               sp: SportFilter,
@@ -3448,7 +3482,10 @@ const latestTickMs = useMemo(() => {
                   : Number((baseEdge - mIdx * 1.6).toFixed(1));
                 const ptLabel = matchedFeature
                   ? `${matchedFeature.outcome_name} ${matchedFeature.point}`
-                  : mDef.id.includes("TOTAL") || mDef.id.includes("RUNS") || mDef.id.includes("GAMES") || mDef.id.includes("POINTS")
+                  : mDef.id.includes("TOTAL") ||
+                    mDef.id.includes("RUNS") ||
+                    mDef.id.includes("GAMES") ||
+                    mDef.id.includes("POINTS")
                   ? `O/U ${basePoint || 2.5}`
                   : mDef.label;
                 const pred = resolvePredictionBadge(edge, odds);
@@ -3466,8 +3503,8 @@ const latestTickMs = useMemo(() => {
             };
 
             return (
-              <div className="mb-3 w-full border-b border-neutral-200/80 pb-3 dark:border-neutral-800">
-                <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="mb-3 w-full">
+                <div className="mb-2 flex items-center justify-between gap-2 px-1">
                   <h3 className="text-sm font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
                     In-Play Games ({totalCount})
                   </h3>
@@ -3476,7 +3513,7 @@ const latestTickMs = useMemo(() => {
                   </span>
                 </div>
 
-                <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+                <div className="mb-2 flex flex-wrap items-center gap-1.5 px-1">
                   {(
                     [
                       { id: "ALL", label: "ALL" },
@@ -3497,7 +3534,10 @@ const latestTickMs = useMemo(() => {
                           setSelectedSport(opt.id);
                           setSelectedMarket("ALL");
                           setActiveRunningGameId(null);
-                          if (opt.id === "FOOTBALL") setSelectedPredictionFilter("ALL");
+                          if (opt.id === "FOOTBALL") {
+                            setSelectedPredictionFilter("ALL");
+                            setLiveTierFilter("ALL");
+                          }
                         }}
                         className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition ${
                           active
@@ -3512,8 +3552,58 @@ const latestTickMs = useMemo(() => {
                   })}
                 </div>
 
-                <div className="flex flex-col divide-y divide-neutral-200/70 dark:divide-neutral-800/80">
-                  {filteredLiveGames.slice(0, 30).map((item, idx) => {
+                <div className="w-full border-t border-neutral-200 dark:border-neutral-800" />
+
+                <div className="my-2 flex flex-wrap items-center justify-start gap-1.5 px-1">
+                  {(
+                    [
+                      { id: "ALL", label: "All" },
+                      { id: "STRONG", label: "Strong" },
+                      { id: "VALUE", label: "Value" },
+                      { id: "HOLD", label: "Hold" },
+                      { id: "AVOID", label: "Avoid" },
+                    ] as const
+                  ).map((tf) => {
+                    const active = liveTierFilter === tf.id;
+                    return (
+                      <button
+                        key={tf.id}
+                        type="button"
+                        onClick={() => setLiveTierFilter(tf.id)}
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
+                          active
+                            ? "bg-neutral-900 text-white dark:bg-emerald-600 dark:text-white"
+                            : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200/80 dark:bg-neutral-800/80 dark:text-neutral-300"
+                        }`}
+                      >
+                        {tf.label}
+                      </button>
+                    );
+                  })}
+
+                  <span className="mx-1 h-3.5 w-px bg-neutral-300 dark:bg-neutral-700" />
+
+                  {(["ALL", "Over", "Under"] as const).map((sideOpt) => {
+                    const active = selectedSide === sideOpt;
+                    return (
+                      <button
+                        key={sideOpt}
+                        type="button"
+                        onClick={() => setSelectedSide(sideOpt)}
+                        className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
+                          active
+                            ? "bg-sky-600 text-white"
+                            : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200/80 dark:bg-neutral-800/80 dark:text-neutral-300"
+                        }`}
+                      >
+                        {sideOpt === "ALL" ? "O/U All" : sideOpt}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex w-full flex-col divide-y divide-neutral-200/70 dark:divide-neutral-800/80">
+                  {filteredLiveGames.slice(0, 35).map((item, idx) => {
                     const sp = resolveItemSport(
                       (item.lf as { sport?: string }).sport,
                       item.lf.league,
@@ -3552,13 +3642,13 @@ const latestTickMs = useMemo(() => {
                           }}
                           className="flex w-full items-center justify-between gap-2 px-1 py-1 text-left text-xs hover:bg-emerald-500/5 dark:hover:bg-emerald-500/10"
                         >
-                          <div className="flex min-w-0 items-center gap-2">
+                          <div className="flex min-w-0 items-center justify-start gap-2">
                             <SportBadgeIcon sport={sp} />
                             <span className="truncate font-semibold text-neutral-900 dark:text-neutral-100">
                               {item.lf.home_team} vs {item.lf.away_team}
                             </span>
                           </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="flex shrink-0 items-center gap-2">
                             <span className="text-[11px] font-medium text-neutral-600 dark:text-neutral-300">
                               {mTag}
                             </span>
@@ -3574,15 +3664,15 @@ const latestTickMs = useMemo(() => {
                         </button>
 
                         {isExpanded && (
-                          <div className="mt-1.5 ml-6 flex flex-col divide-y divide-neutral-100 border-l-2 border-emerald-500/50 pl-3 dark:divide-neutral-800/60">
+                          <div className="mt-1.5 flex w-full flex-col divide-y divide-neutral-100 border-l-2 border-emerald-500/50 pl-4 dark:divide-neutral-800/60">
                             {gameMarkets.map((gm) => (
                               <button
                                 key={gm.id}
                                 type="button"
                                 onClick={() => setSelectedLineKey(gm.targetKey)}
-                                className="flex w-full items-center justify-between gap-2 py-1.5 text-left text-[11px] hover:bg-neutral-100/70 dark:hover:bg-neutral-800/40"
+                                className="flex w-full items-center justify-between gap-2 py-1.5 pr-1 text-left text-[11px] hover:bg-neutral-100/70 dark:hover:bg-neutral-800/40"
                               >
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center justify-start gap-2">
                                   <span className="font-semibold text-neutral-800 dark:text-neutral-200">
                                     {gm.marketLabel}
                                   </span>
@@ -3606,7 +3696,7 @@ const latestTickMs = useMemo(() => {
                     );
                   })}
 
-                  {fallbackScores.slice(0, 30).map((sc, idx) => {
+                  {fallbackScores.slice(0, 35).map((sc, idx) => {
                     const sp = resolveItemSport(
                       (sc as { sport?: string }).sport,
                       sc.leagueName,
@@ -3626,7 +3716,7 @@ const latestTickMs = useMemo(() => {
                           onClick={() => setActiveRunningGameId(isExpanded ? null : scoreId)}
                           className="flex w-full items-center justify-between gap-2 px-1 py-1 text-left text-xs hover:bg-emerald-500/5 dark:hover:bg-emerald-500/10"
                         >
-                          <div className="flex min-w-0 items-center gap-2">
+                          <div className="flex min-w-0 items-center justify-start gap-2">
                             <SportBadgeIcon sport={sp} />
                             <span className="truncate font-semibold text-neutral-900 dark:text-neutral-100">
                               {sc.homeTeam} vs {sc.awayTeam}
@@ -3638,13 +3728,13 @@ const latestTickMs = useMemo(() => {
                         </button>
 
                         {isExpanded && (
-                          <div className="mt-1.5 ml-6 flex flex-col divide-y divide-neutral-100 border-l-2 border-emerald-500/50 pl-3 dark:divide-neutral-800/60">
+                          <div className="mt-1.5 flex w-full flex-col divide-y divide-neutral-100 border-l-2 border-emerald-500/50 pl-4 dark:divide-neutral-800/60">
                             {gameMarkets.map((gm) => (
                               <div
                                 key={gm.id}
-                                className="flex w-full items-center justify-between gap-2 py-1.5 text-[11px]"
+                                className="flex w-full items-center justify-between gap-2 py-1.5 pr-1 text-[11px]"
                               >
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center justify-start gap-2">
                                   <span className="font-semibold text-neutral-800 dark:text-neutral-200">
                                     {gm.marketLabel}
                                   </span>
