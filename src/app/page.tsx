@@ -645,6 +645,9 @@ export default function SportsbookTerminalPage() {
   const [expandedMatchIds, setExpandedMatchIds] = useState<Record<string, boolean>>({});
   const [loadingData, setLoadingData] = useState(false);
   const [autoSync, setAutoSync] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [unitBankroll, setUnitBankroll] = useState<number>(25000);
+  const [steamChime, setSteamChime] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<"MARKETS" | "LIVE_FEED" | "RESULTS" | "SETTLED">("MARKETS");
   const [sortMode, setSortMode] = useState<BoardSortMode>("EDGE_DESC");
 
@@ -1400,46 +1403,173 @@ const latestTickMs = useMemo(() => {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 justify-end flex-nowrap min-w-0">
+          <div className="relative flex items-center gap-2 justify-end flex-nowrap min-w-0">
             <button
               onClick={() => setAutoSync((v) => !v)}
-              className={`h-8 px-3 rounded-xl border text-xs font-mono font-semibold inline-flex items-center transition ${
-                autoSync ? "bg-emerald-50 border-emerald-300 text-emerald-900"
-                  : "bg-[#f1f5f9] border-[#cbd5e1] text-neutral-500"
+              className={`h-8 px-2.5 rounded-xl border text-[11px] font-mono font-semibold inline-flex items-center transition whitespace-nowrap ${
+                autoSync
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                  : "bg-[#f1f5f9] border-[#cbd5e1] text-neutral-600"
               }`}
             >
               60s Sync: {autoSync ? "ON" : "OFF"}
             </button>
-            <button
-              type="button"
-              onClick={() => void downloadOddsHistoryCsv()}
-              className="py-0.5 inline-flex items-center whitespace-nowrap shrink-0 px-2 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-neutral-800 border border-[#cbd5e1] shadow-2xs cursor-pointer text-[10px]"
-              title="Download full Dafabet odds history CSV"
-            >
-              Odds CSV
-            </button>
-            <button
-              type="button"
-              onClick={() => void downloadSettledResultsCsv()}
-              className="py-0.5 inline-flex items-center whitespace-nowrap shrink-0 px-2 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-emerald-900 border border-emerald-300 shadow-2xs cursor-pointer text-[10px]"
-              title="Download graded match results & line outcomes CSV"
-            >
-              Results CSV
-            </button>
+
             <button
               onClick={fetchMarketData}
-              className="py-0.5 inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2 text-[11px] font-semibold text-neutral-900 transition text-[10px] whitespace-nowrap leading-tight"
+              className="h-8 inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2.5 text-[11px] font-semibold text-neutral-900 transition whitespace-nowrap"
             >
               <IconRefresh spinning={loadingData} />
               Sync
             </button>
+
+            {/* Profile + 3-Line Menu Trigger */}
             <button
-              onClick={handleLogout}
-              className="py-0.5 inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 px-2 text-[11px] font-semibold transition text-[10px] whitespace-nowrap leading-tight"
+              type="button"
+              onClick={() => setProfileMenuOpen((prev) => !prev)}
+              aria-expanded={profileMenuOpen}
+              className="h-9 inline-flex items-center gap-2.5 rounded-xl bg-[#0b1118] hover:bg-[#131d29] text-white border border-amber-400/60 px-3 shadow-xs transition cursor-pointer shrink-0"
+              title="Open Profile, Exports & Terminal Controls"
             >
-              <IconLogout />
-              Logout
+              <span className="h-6 w-6 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-[#0b1118] font-extrabold text-[11px] flex items-center justify-center">
+                BK
+              </span>
+              <span className="hidden sm:flex flex-col items-start leading-none text-left">
+                <span className="text-[11px] font-bold text-amber-100">Bharath</span>
+                <span className="text-[9px] font-mono text-amber-400/90">PRO TERMINAL</span>
+              </span>
+              {/* 3-line hamburger icon */}
+              <svg className="w-4 h-4 text-amber-300 ml-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <line x1="4" y1="6" x2="20" y2="6" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+                <line x1="4" y1="18" x2="20" y2="18" />
+              </svg>
             </button>
+
+            {/* Dropdown Drawer */}
+            {profileMenuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setProfileMenuOpen(false)}
+                />
+                <div className="absolute right-0 top-11 z-50 w-80 rounded-2xl bg-white border border-[#cbd5e1] shadow-xl p-3.5 text-left space-y-3">
+                  {/* Profile Identity Header */}
+                  <div className="flex items-center justify-between pb-2.5 border-b border-[#e2e8f0]">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-9 w-9 rounded-xl bg-[#0b1118] text-amber-300 border border-amber-400/60 font-extrabold text-xs flex items-center justify-center">
+                        BK
+                      </div>
+                      <div>
+                        <div className="text-xs font-extrabold text-neutral-950">Bharath Kumar</div>
+                        <div className="text-[10px] font-mono text-emerald-700 font-semibold">
+                          Dream Quantum Pro ? Active
+                        </div>
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-[10px] font-mono font-bold text-amber-900">
+                      {finishedMatchCount} Graded
+                    </span>
+                  </div>
+
+                  {/* Unique Feature 1: Smart Unit & Kelly Stake Sizing */}
+                  <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-700">
+                        Unit Bankroll Sizing (?)
+                      </span>
+                      <span className="text-[10px] font-mono text-emerald-700 font-bold">
+                        1U = ?{Math.round(unitBankroll * 0.02).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={1000}
+                        step={1000}
+                        value={unitBankroll}
+                        onChange={(e) => setUnitBankroll(Math.max(0, Number(e.target.value) || 0))}
+                        className="w-full rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1 text-xs font-mono font-bold text-neutral-900"
+                      />
+                      <span className="text-[10px] font-mono text-neutral-500 whitespace-nowrap">
+                        0.5U: ?{Math.round(unitBankroll * 0.01).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Unique Feature 2: Quick Terminal Modes */}
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-500 px-1">
+                      Terminal Controls
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSteamOnly((v) => !v)}
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-[#f1f5f9] text-xs font-semibold text-neutral-800 transition"
+                    >
+                      <span>Sharp Steam Moves Only</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${steamOnly ? "bg-emerald-100 text-emerald-900" : "bg-neutral-200 text-neutral-600"}`}>
+                        {steamOnly ? "ON" : "OFF"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSteamChime((v) => !v)}
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-[#f1f5f9] text-xs font-semibold text-neutral-800 transition"
+                    >
+                      <span>Live Steam Audio Pulse</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${steamChime ? "bg-amber-100 text-amber-900" : "bg-neutral-200 text-neutral-600"}`}>
+                        {steamChime ? "ON" : "OFF"}
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Data Exports (Moved from Top Bar) */}
+                  <div className="pt-2 border-t border-[#e2e8f0] space-y-1.5">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-500 px-1">
+                      Data Exports (CSV)
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          void downloadOddsHistoryCsv();
+                        }}
+                        className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-white hover:bg-neutral-50 text-neutral-900 border border-[#cbd5e1] shadow-2xs cursor-pointer text-center"
+                      >
+                        ? Odds CSV
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          void downloadSettledResultsCsv();
+                        }}
+                        className="py-1.5 px-2.5 rounded-xl text-[11px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs cursor-pointer text-center"
+                      >
+                        ? Results CSV
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Logout at Bottom */}
+                  <div className="pt-2 border-t border-[#e2e8f0]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        handleLogout();
+                      }}
+                      className="w-full py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 text-xs font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer"
+                    >
+                      <IconLogout />
+                      Logout Session
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
