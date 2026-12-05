@@ -3389,6 +3389,8 @@ const latestTickMs = useMemo(() => {
 
                         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                           {sportItems.slice(0, 24).map(({ lf, tier }) => {
+                            const mTypeUpper = String((lf as { market_type?: string }).market_type || "TOTAL_GOALS").toUpperCase();
+                            const isTotalsMarket = mTypeUpper === "TOTAL_GOALS" || mTypeUpper === "TOTALS" || mTypeUpper === "TOTAL_POINTS" || mTypeUpper === "TOTAL_GAMES" || mTypeUpper === "1H_TOTALS";
                             const isOverRow = lf.outcome_name === "Over";
                             const oppositeFair =
                               typeof lf.fair_odds === "number" && lf.fair_odds > 1.01
