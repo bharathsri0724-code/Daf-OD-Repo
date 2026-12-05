@@ -2116,7 +2116,7 @@ const latestTickMs = useMemo(() => {
                           onClick={() => void triggerGithubPipeline({ action: "dispatch", mode: "grade_only" })}
                           className="py-1.5 px-2 rounded-lg bg-white hover:bg-neutral-50 disabled:opacity-60 text-neutral-900 border border-[#cbd5e1] text-[10px] font-bold transition cursor-pointer text-center"
                         >
-                          ? Grade Only
+                          Grade Only
                         </button>
                       )}
                     </div>
