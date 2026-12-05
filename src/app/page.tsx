@@ -656,7 +656,10 @@ export default function SportsbookTerminalPage() {
   const supabase = useMemo(() => getSupabaseBrowserClient(), []);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [authReady, setAuthReady] = useState(false);
+  const [authReady, _setAuthReady] = useState(false);
+  const setAuthReady = (val: boolean) => {
+    if (val) _setAuthReady(true);
+  };
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [mfaRequired, setMfaRequired] = useState(false);
@@ -1522,36 +1525,45 @@ function getAvailableMarketsForSport(sport: SportFilter) {
   }
 
   async function checkSessionAndMfa() {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    try {
+      const authRes = await Promise.race([
+        supabase.auth.getUser(),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("AUTH_504_TIMEOUT")), 4000)
+        ),
+      ]);
+      const user = authRes?.data?.user ?? null;
 
-    if (!user) {
-      setUserEmail(null);
-      setUserId(null);
-      setMfaRequired(false);
-      setAuthReady(true);
-      return;
-    }
-
-    setUserEmail(user.email ?? null);
-    setUserId(user.id);
-
-    const { data: aal } =
-      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
-      const { data: factors } = await supabase.auth.mfa.listFactors();
-      const totp = factors?.totp?.[0];
-      if (totp) {
-        setMfaFactorId(totp.id);
-        setMfaRequired(true);
+      if (!user) {
+        setUserEmail(null);
+        setUserId(null);
+        setMfaRequired(false);
         setAuthReady(true);
         return;
       }
-    }
 
-    setMfaRequired(false);
-    setAuthReady(true);
+      setUserEmail(user.email ?? null);
+      setUserId(user.id);
+
+      const { data: aal } =
+        await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+        const { data: factors } = await supabase.auth.mfa.listFactors();
+        const totp = factors?.totp?.[0];
+        if (totp) {
+          setMfaFactorId(totp.id);
+          setMfaRequired(true);
+          setAuthReady(true);
+          return;
+        }
+      }
+
+      setMfaRequired(false);
+      setAuthReady(true);
+    } catch {
+      setMfaRequired(false);
+      setAuthReady(true);
+    }
   }
 
   async function fetchLiveScores() {
@@ -1663,24 +1675,43 @@ function getAvailableMarketsForSport(sport: SportFilter) {
   }, [userId, autoSync]);
 
   useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        searchInputRef.current?.focus();
+    checkSessionAndMfa();
+    const failsafeTimer = setTimeout(() => {
+      setAuthReady(true);
+    }, 3000);
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      try {
+        void checkSessionAndMfa();
+      } catch {
+        setAuthReady(true);
       }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    });
+    return () => {
+      clearTimeout(failsafeTimer);
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
     checkSessionAndMfa();
+    const failsafeTimer = setTimeout(() => {
+      setAuthReady(true);
+    }, 3000);
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(() => {
-      checkSessionAndMfa();
+      try {
+        void checkSessionAndMfa();
+      } catch {
+        setAuthReady(true);
+      }
     });
-    return () => subscription.unsubscribe();
+    return () => {
+      clearTimeout(failsafeTimer);
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
