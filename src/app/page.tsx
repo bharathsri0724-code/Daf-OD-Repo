@@ -3256,164 +3256,208 @@ const latestTickMs = useMemo(() => {
                   No live in-play lines match the selected prediction filter yet.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                  {liveTrackerItems.slice(0, 24).map(({ lf, tier }) => {
-                    const isOverRow = lf.outcome_name === "Over";
-                    const oppositeFair =
-                      typeof lf.fair_odds === "number" && lf.fair_odds > 1.01
-                        ? 1 / (1 - 1 / lf.fair_odds)
-                        : null;
-                    const pairedOdds =
-                      oppositeFair && Number.isFinite(oppositeFair) && oppositeFair > 1.01
-                        ? `~${oppositeFair.toFixed(2)}`
-                        : "-";
-                    const overOddsText = isOverRow
-                      ? `O ${lf.point} @ ${lf.curr_odds.toFixed(2)}`
-                      : `O ${lf.point} @ ${pairedOdds}`;
-                    const underOddsText = !isOverRow
-                      ? `U ${lf.point} @ ${lf.curr_odds.toFixed(2)}`
-                      : `U ${lf.point} @ ${pairedOdds}`;
-
-                    const isDarkCard = themeMode === "dark";
-                    const cardToneClass =
-                      tier.bucket === "STRONG"
-                        ? isDarkCard
-                          ? "border-emerald-600/80 bg-emerald-950/45 text-neutral-100"
-                          : "border-emerald-300 bg-emerald-50/90 text-neutral-900"
-                        : tier.bucket === "VALUE"
-                        ? isDarkCard
-                          ? "border-orange-600/80 bg-orange-950/40 text-neutral-100"
-                          : "border-orange-300 bg-orange-50/90 text-neutral-900"
-                        : tier.bucket === "AVOID"
-                        ? isDarkCard
-                          ? "border-rose-600/80 bg-rose-950/40 text-neutral-100"
-                          : "border-rose-300 bg-rose-50/90 text-neutral-900"
-                        : isDarkCard
-                        ? "border-sky-600/80 bg-sky-950/40 text-neutral-100"
-                        : "border-sky-300 bg-sky-50/90 text-neutral-900";
-
-                    const badgeClass =
-                      tier.bucket === "STRONG"
-                        ? isDarkCard
-                          ? "px-2 py-0.5 rounded bg-emerald-400 text-neutral-950 font-bold text-[10px]"
-                          : "px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]"
-                        : tier.bucket === "VALUE"
-                        ? isDarkCard
-                          ? "px-2 py-0.5 rounded bg-orange-400 text-neutral-950 font-bold text-[10px]"
-                          : "px-2 py-0.5 rounded bg-orange-200 text-orange-950 font-bold text-[10px]"
-                        : tier.bucket === "AVOID"
-                        ? isDarkCard
-                          ? "px-2 py-0.5 rounded bg-rose-400 text-neutral-950 font-bold text-[10px]"
-                          : "px-2 py-0.5 rounded bg-rose-200 text-rose-950 font-bold text-[10px]"
-                        : isDarkCard
-                        ? "px-2 py-0.5 rounded bg-sky-400 text-neutral-950 font-bold text-[10px]"
-                        : "px-2 py-0.5 rounded bg-sky-200 text-sky-950 font-bold text-[10px]";
+                <div className="space-y-4">
+                  {SPORT_OPTIONS.filter((sp) => sp.id !== "ALL" && (selectedSport === "ALL" || selectedSport === sp.id)).map((sp) => {
+                    const sportItems = liveTrackerItems.filter(
+                      ({ lf }) => detectSport((lf as { sport?: string }).sport, lf.league) === sp.id
+                    );
+                    if (sportItems.length === 0) return null;
 
                     return (
-                      <div
-                        key={lf.key}
-                        className={`rounded-xl border p-3 space-y-2 ${cardToneClass}`}
-                      >
-                        <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className={`font-bold leading-snug ${themeMode === "dark" ? "text-neutral-100" : "text-neutral-800"}`}>
-                            {lf.league}
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-mono font-bold shrink-0">
-                            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
-                            <span>
-                              {lf.match_minute}&apos; ? {lf.score_label}
-                            </span>
+                      <div key={sp.id} className="space-y-2">
+                        <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-1.5">
+                          <h3 className="text-xs font-extrabold uppercase tracking-wider text-neutral-800">
+                            {sp.label}
+                          </h3>
+                          <span className="text-[11px] font-mono font-semibold text-neutral-600 tabular-nums">
+                            {sportItems.length} {sportItems.length === 1 ? "line" : "lines"}
                           </span>
                         </div>
 
-                        <div className="space-y-1 pt-1 border-t border-[#e2e8f0] text-xs">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className={`font-extrabold leading-snug ${themeMode === "dark" ? "text-white" : "text-neutral-900"}`}>
-                              {lf.home_team}
-                            </span>
-                            <span
-                              className={`font-mono shrink-0 ${
-                                isOverRow
-                                  ? (themeMode === "dark" ? "font-extrabold text-emerald-300" : "font-extrabold text-emerald-800")
-                                  : (themeMode === "dark" ? "font-semibold text-neutral-300" : "font-semibold text-neutral-600")
-                              }`}
-                            >
-                              {overOddsText}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className={`font-extrabold leading-snug ${themeMode === "dark" ? "text-white" : "text-neutral-900"}`}>
-                              {lf.away_team}
-                            </span>
-                            <span
-                              className={`font-mono shrink-0 ${
-                                !isOverRow
-                                  ? (themeMode === "dark" ? "font-extrabold text-emerald-300" : "font-extrabold text-emerald-800")
-                                  : (themeMode === "dark" ? "font-semibold text-neutral-300" : "font-semibold text-neutral-600")
-                              }`}
-                            >
-                              {underOddsText}
-                            </span>
-                          </div>
-                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                          {sportItems.slice(0, 24).map(({ lf, tier }) => {
+                            const isOverRow = lf.outcome_name === "Over";
+                            const oppositeFair =
+                              typeof lf.fair_odds === "number" && lf.fair_odds > 1.01
+                                ? 1 / (1 - 1 / lf.fair_odds)
+                                : null;
+                            const pairedOdds =
+                              oppositeFair && Number.isFinite(oppositeFair) && oppositeFair > 1.01
+                                ? `~${oppositeFair.toFixed(2)}`
+                                : "-";
+                            const overOddsText = isOverRow
+                              ? `O ${lf.point} @ ${lf.curr_odds.toFixed(2)}`
+                              : `O ${lf.point} @ ${pairedOdds}`;
+                            const underOddsText = !isOverRow
+                              ? `U ${lf.point} @ ${lf.curr_odds.toFixed(2)}`
+                              : `U ${lf.point} @ ${pairedOdds}`;
 
-                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#e2e8f0] text-[11px] font-mono">
-                          <div className="space-y-0.5">
-                            <div className={`font-semibold ${themeMode === "dark" ? "text-neutral-200" : "text-neutral-700"}`}>
-                              Win {lf.live_model_win_pct}%
-                            </div>
-                            <div
-                              className={
-                                lf.edge_pct > 0
-                                  ? "font-bold text-emerald-700"
-                                  : "font-semibold text-neutral-500"
-                              }
-                            >
-                              Edge {lf.edge_pct > 0 ? `+${lf.edge_pct}%` : `${lf.edge_pct}%`}
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <span className={badgeClass}>{tier.label}</span>
-                          </div>
+                            const isDarkCard = themeMode === "dark";
+                            const cardToneClass =
+                              tier.bucket === "STRONG"
+                                ? isDarkCard
+                                  ? "border-emerald-600/80 bg-emerald-950/45 text-neutral-100"
+                                  : "border-emerald-300 bg-emerald-50/90 text-neutral-900"
+                                : tier.bucket === "VALUE"
+                                ? isDarkCard
+                                  ? "border-orange-600/80 bg-orange-950/40 text-neutral-100"
+                                  : "border-orange-300 bg-orange-50/90 text-neutral-900"
+                                : tier.bucket === "AVOID"
+                                ? isDarkCard
+                                  ? "border-rose-600/80 bg-rose-950/40 text-neutral-100"
+                                  : "border-rose-300 bg-rose-50/90 text-neutral-900"
+                                : isDarkCard
+                                ? "border-sky-600/80 bg-sky-950/40 text-neutral-100"
+                                : "border-sky-300 bg-sky-50/90 text-neutral-900";
+
+                            const badgeClass =
+                              tier.bucket === "STRONG"
+                                ? isDarkCard
+                                  ? "px-2 py-0.5 rounded bg-emerald-400 text-neutral-950 font-bold text-[10px]"
+                                  : "px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]"
+                                : tier.bucket === "VALUE"
+                                ? isDarkCard
+                                  ? "px-2 py-0.5 rounded bg-orange-400 text-neutral-950 font-bold text-[10px]"
+                                  : "px-2 py-0.5 rounded bg-orange-200 text-orange-950 font-bold text-[10px]"
+                                : tier.bucket === "AVOID"
+                                ? isDarkCard
+                                  ? "px-2 py-0.5 rounded bg-rose-400 text-neutral-950 font-bold text-[10px]"
+                                  : "px-2 py-0.5 rounded bg-rose-200 text-rose-950 font-bold text-[10px]"
+                                : isDarkCard
+                                ? "px-2 py-0.5 rounded bg-sky-400 text-neutral-950 font-bold text-[10px]"
+                                : "px-2 py-0.5 rounded bg-sky-200 text-sky-950 font-bold text-[10px]";
+
+                            return (
+                              <div
+                                key={lf.key}
+                                className={`rounded-xl border p-3 space-y-2 ${cardToneClass}`}
+                              >
+                                <div className="flex items-center justify-between gap-2 text-[11px]">
+                                  <span className={`font-bold leading-snug ${themeMode === "dark" ? "text-neutral-100" : "text-neutral-800"}`}>
+                                    {lf.league}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-mono font-bold shrink-0">
+                                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
+                                    <span>
+                                      {lf.match_minute}&apos; ? {lf.score_label}
+                                    </span>
+                                  </span>
+                                </div>
+
+                                <div className="space-y-1 pt-1 border-t border-[#e2e8f0] text-xs">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className={`font-extrabold leading-snug ${themeMode === "dark" ? "text-white" : "text-neutral-900"}`}>
+                                      {lf.home_team}
+                                    </span>
+                                    <span
+                                      className={`font-mono shrink-0 ${
+                                        isOverRow
+                                          ? (themeMode === "dark" ? "font-extrabold text-emerald-300" : "font-extrabold text-emerald-800")
+                                          : (themeMode === "dark" ? "font-semibold text-neutral-300" : "font-semibold text-neutral-600")
+                                      }`}
+                                    >
+                                      {overOddsText}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className={`font-extrabold leading-snug ${themeMode === "dark" ? "text-white" : "text-neutral-900"}`}>
+                                      {lf.away_team}
+                                    </span>
+                                    <span
+                                      className={`font-mono shrink-0 ${
+                                        !isOverRow
+                                          ? (themeMode === "dark" ? "font-extrabold text-emerald-300" : "font-extrabold text-emerald-800")
+                                          : (themeMode === "dark" ? "font-semibold text-neutral-300" : "font-semibold text-neutral-600")
+                                      }`}
+                                    >
+                                      {underOddsText}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#e2e8f0] text-[11px] font-mono">
+                                  <div className="space-y-0.5">
+                                    <div className={`font-semibold ${themeMode === "dark" ? "text-neutral-200" : "text-neutral-700"}`}>
+                                      Win {lf.live_model_win_pct}%
+                                    </div>
+                                    <div
+                                      className={
+                                        lf.edge_pct > 0
+                                          ? "font-bold text-emerald-700"
+                                          : "font-semibold text-neutral-500"
+                                      }
+                                    >
+                                      Edge {lf.edge_pct > 0 ? `+${lf.edge_pct}%` : `${lf.edge_pct}%`}
+                                    </div>
+                                  </div>
+                                  <div className="text-right">
+                                    <span className={badgeClass}>{tier.label}</span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
-                    )
+                    );
                   })}
                 </div>
-                )}
+              )}
             </div>
 
 
-            <div className="rounded-2xl bg-white border border-[#cbd5e1] p-4 shadow-2xs space-y-2.5">
+            <div className="rounded-2xl bg-white border border-[#cbd5e1] p-4 shadow-2xs space-y-3">
               {activeLiveScoresList.length === 0 ? (
                 <div className="text-xs text-neutral-600 py-2">
-                  No live soccer scorelines reported right now. Matching Dafabet live-window lines appear below.
+                  No live scorelines reported right now. Matching Dafabet live-window lines appear above.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {activeLiveScoresList.map((sc) => (
-                    <div
-                      key={sc.id}
-                      className="rounded-xl bg-white border border-[#cbd5e1] px-3 py-2 flex items-center justify-between gap-1.5"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-[10px] font-mono uppercase text-neutral-500 truncate">
-                          {sc.leagueName || "Soccer"}
+                <div className="space-y-3.5">
+                  {SPORT_OPTIONS.filter((sp) => sp.id !== "ALL" && (selectedSport === "ALL" || selectedSport === sp.id)).map((sp) => {
+                    const sportScores = activeLiveScoresList.filter(
+                      (sc) => detectSport((sc as { sport?: string }).sport, sc.leagueName) === sp.id
+                    );
+                    if (sportScores.length === 0) return null;
+
+                    return (
+                      <div key={sp.id} className="space-y-1.5">
+                        <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-1">
+                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-neutral-800">
+                            {sp.label} Live Scorelines
+                          </span>
+                          <span className="text-[10px] font-mono font-semibold text-neutral-500 tabular-nums">
+                            {sportScores.length} {sportScores.length === 1 ? "match" : "matches"}
+                          </span>
                         </div>
-                        <div className="text-xs font-bold text-neutral-900 truncate">
-                          {sc.homeTeam} vs {sc.awayTeam}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          {sportScores.map((sc) => (
+                            <div
+                              key={sc.id}
+                              className="rounded-xl bg-white border border-[#cbd5e1] px-3 py-2 flex items-center justify-between gap-1.5"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-[10px] font-mono uppercase text-neutral-500 truncate">
+                                  {sc.leagueName || sp.label}
+                                </div>
+                                <div className="text-xs font-bold text-neutral-900 truncate">
+                                  {sc.homeTeam} vs {sc.awayTeam}
+                                </div>
+                              </div>
+                              <div className="text-right shrink-0 font-mono tabular-nums">
+                                <div className="text-xs font-extrabold text-rose-700">
+                                  {sc.homeScore} - {sc.awayScore}
+                                </div>
+                                <div className="text-[10px] text-neutral-600">
+                                  {sc.statusDetail || "LIVE"}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
-                      <div className="text-right shrink-0 font-mono tabular-nums">
-                        <div className="text-xs font-extrabold text-rose-700">
-                          {sc.homeScore} - {sc.awayScore}
-                        </div>
-                        <div className="text-[10px] text-neutral-600">
-                          {sc.statusDetail || "LIVE"}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
