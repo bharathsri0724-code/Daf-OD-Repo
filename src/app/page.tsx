@@ -2137,7 +2137,7 @@ const latestTickMs = useMemo(() => {
                       </span>
                     </div>
                     {(() => {
-                      const settled = Array.isArray(finishedMatches) ? finishedMatches : [];
+                      const settled = Array.isArray(results) ? results : [];
                       let wins = 0;
                       let losses = 0;
                       const leagueStats: Record<string, { w: number; l: number }> = {};
