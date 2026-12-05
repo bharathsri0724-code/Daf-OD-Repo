@@ -3841,11 +3841,18 @@ const latestTickMs = useMemo(() => {
             <div className="space-y-2.5">
               {leagueGroups.filter((group) => {
   if (selectedSport === "ALL") return true;
-  const groupSport = detectSport(undefined, group.league);
-  const hasMatchingLine = Array.isArray(group.lines) && group.lines.some(
-    (ln) => detectSport((ln as { sport?: string }).sport, ln.league || group.league) === selectedSport
-  );
-  return groupSport === selectedSport || hasMatchingLine;
+  if (detectSport(undefined, group.league) === selectedSport) return true;
+  return group.matches.some((m) => {
+    const mSport = detectSport(
+      (m as { sport?: string }).sport,
+      m.live_score?.leagueName || m.league || group.league
+    );
+    if (mSport === selectedSport) return true;
+    return Array.isArray(m.lines) && m.lines.some(
+      (ln: { sport?: string; league?: string }) =>
+        detectSport(ln.sport, ln.league || m.league || group.league) === selectedSport
+    );
+  });
 }).map((group) => {
                 const isLeagueOpen = Boolean(expandedLeagues[group.league]);
 
