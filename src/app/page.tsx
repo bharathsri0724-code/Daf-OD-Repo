@@ -308,16 +308,16 @@ function CollapsibleCalendarPicker({
   }
 
   return (
-    <div className="rounded-xl bg-[#ffffff] border border-[#cbd5e1] p-3 space-y-2.5">
+    <div className="rounded-xl bg-white border border-slate-300 p-3 space-y-2.5 text-slate-900">
       <div className="flex items-center justify-between gap-1.5">
         <button
           type="button"
           onClick={() => setIsOpen((v) => !v)}
-          className="flex items-center justify-between w-full text-left text-xs font-bold text-neutral-900"
+          className="flex items-center justify-between w-full text-left text-xs font-bold text-slate-900"
         >
           <span>
             Calendar & Dates{" "}
-            <span className="font-mono font-normal text-neutral-600">
+            <span className="font-mono font-semibold text-slate-700">
               {selectedDate ? `(${selectedDate})` : `(${allDates.length})`}
             </span>
           </span>
@@ -1824,10 +1824,10 @@ const latestTickMs = useMemo(() => {
                     />
                   </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono tracking-wider uppercase text-neutral-500 mt-1">
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono tracking-wide text-slate-600 mt-1">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-neutral-700">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  QUANTUM TOTALS ENGINE &bull; REAL-TIME TELEMETRY &amp; VERIFIED SETTLEMENTS
+                  QUANTUM ENGINE &bull; Real-Time Telemetry &amp; Verified Settlements
                 </span>
                 <span className="px-1.5 py-0.5 rounded bg-[#f1f5f9] border border-[#cbd5e1] text-neutral-700 font-semibold">
                   SETTLED: 266
@@ -2044,7 +2044,7 @@ const latestTickMs = useMemo(() => {
                         rel="noreferrer"
                         className="text-[10px] font-bold text-neutral-900 underline hover:text-amber-700"
                       >
-                        Logs ?
+                        Logs
                       </a>
                     </div>
 
@@ -2071,7 +2071,7 @@ const latestTickMs = useMemo(() => {
                                     : "bg-rose-100 text-rose-800"
                                 }`}
                               >
-                                {active ? "?" : ok ? "?" : "?"}
+                                {active ? "RUN" : ok ? "OK" : "ERR"}
                               </a>
                             );
                           })}
@@ -2092,7 +2092,7 @@ const latestTickMs = useMemo(() => {
                         onClick={() => void triggerGithubPipeline({ action: "dispatch", mode: "full" })}
                         className="py-1.5 px-2 rounded-lg bg-[#0b1118] hover:bg-[#15202e] disabled:opacity-60 text-emerald-300 border border-emerald-400/40 text-[10px] font-bold transition cursor-pointer text-center"
                       >
-                        {ghaStatus.dispatching ? "Starting..." : "? Full Run"}
+                        {ghaStatus.dispatching ? "Starting..." : "Full Run"}
                       </button>
 
                       {ghaStatus.latestRun?.conclusion === "failure" ? (
@@ -2163,7 +2163,7 @@ const latestTickMs = useMemo(() => {
                         onClick={() => void dispatchTelegram("ping")}
                         className="py-1.5 px-2 rounded-lg bg-white hover:bg-neutral-50 disabled:opacity-60 text-neutral-900 border border-[#cbd5e1] text-[10px] font-bold transition cursor-pointer text-center"
                       >
-                        {tgState.sending ? "Sending..." : "?? Ping Bot"}
+                        {tgState.sending ? "Sending..." : "Ping Bot"}
                       </button>
                       <button
                         type="button"
@@ -2171,7 +2171,7 @@ const latestTickMs = useMemo(() => {
                         onClick={() => void dispatchTelegram("signals")}
                         className="py-1.5 px-2 rounded-lg bg-[#0b1118] hover:bg-[#15202e] disabled:opacity-60 text-sky-300 border border-sky-400/50 text-[10px] font-bold transition cursor-pointer text-center"
                       >
-                        {tgState.sending ? "Pushing..." : "? Push 12H/24H"}
+                        {tgState.sending ? "Pushing..." : "Push 12H/24H"}
                       </button>
                     </div>
                   </div>
@@ -2893,11 +2893,11 @@ const latestTickMs = useMemo(() => {
           )}
 
           {tickAgeMinutes !== null && tickAgeMinutes > 5 && (
-            <div className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-2 text-xs text-amber-950 flex items-center justify-between gap-1.5">
-              <span className="font-semibold">
+            <div className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-2 text-xs text-amber-950 flex items-center justify-between gap-2 overflow-hidden">
+              <span className="font-semibold min-w-0 flex-1 leading-snug">
                 Feed Warning: Latest Dafabet tick is {tickAgeMinutes}m old. Check your ingestion worker or click Sync.
               </span>
-              <span className="font-mono text-[11px] font-bold">STALE</span>
+              <span className="font-mono text-[11px] font-bold shrink-0 whitespace-nowrap px-2 py-0.5 rounded bg-amber-200/90 text-amber-950">STALE</span>
             </div>
           )}
 
