@@ -3839,7 +3839,14 @@ const latestTickMs = useMemo(() => {
             </div>
           ) : (
             <div className="space-y-2.5">
-              {leagueGroups.map((group) => {
+              {leagueGroups.filter((group) => {
+  if (selectedSport === "ALL") return true;
+  const groupSport = detectSport(undefined, group.league);
+  const hasMatchingLine = Array.isArray(group.lines) && group.lines.some(
+    (ln) => detectSport((ln as { sport?: string }).sport, ln.league || group.league) === selectedSport
+  );
+  return groupSport === selectedSport || hasMatchingLine;
+}).map((group) => {
                 const isLeagueOpen = Boolean(expandedLeagues[group.league]);
 
                 return (
