@@ -374,8 +374,7 @@ def send_telegram_result_notifications(graded_rows: list[dict], results_map: dic
     if not newly_settled_alerts:
         return
 
-    lines = ["<b>DREAM QUANTAM ? PROVIDED PICKS SETTLED</b>
-"]
+    lines = ["<b>DREAM QUANTAM ? PROVIDED PICKS SETTLED</b>\n"]
     for item in newly_settled_alerts[:15]:
         lines.append(item["line"])
 
