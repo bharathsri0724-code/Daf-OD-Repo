@@ -2869,7 +2869,6 @@ const latestTickMs = useMemo(() => {
                           </div>
                         </div>
                       );
-                    })()}
                   </div>
 
                   {/* Team-Alias Quick Mapper (localStorage - Zero DB Load) */}
@@ -3362,7 +3361,7 @@ const latestTickMs = useMemo(() => {
           </label>
         </aside>
 
-        <section className="lg:col-span-6 space-y-3">
+        <section className="lg:col-span-6 w-full max-w-none space-y-3">
           {(activeTab === "LIVE_FEED" || activeTab === "IN_PLAY") && (
             <>
             <div className="mb-4 rounded-2xl bg-white border border-[#cbd5e1] p-4 shadow-2xs space-y-3">
@@ -3895,10 +3894,8 @@ const latestTickMs = useMemo(() => {
                 </div>
               </div>
             );
-          })()}
         </div>
             );
-          })()}
 
                 <div className="flex items-center gap-2.5">
                   <span className="text-[11px] font-mono text-neutral-500 hidden sm:inline">
@@ -4442,7 +4439,6 @@ const latestTickMs = useMemo(() => {
                   {renderWindowCard("24 Hours Selection", "12h?24h Kickoff", picks24h, acca24h)}
                 </div>
               );
-            })()}
           </div>
     <div className="flex items-center justify-between rounded-xl bg-[#f8fafc] border border-[#cbd5e1] px-4 py-2.5 text-xs flex-nowrap gap-1.5 shadow-2xs">
             <div className="flex items-center gap-2.5 flex-wrap font-mono tabular-nums">
