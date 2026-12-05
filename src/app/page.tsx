@@ -1360,7 +1360,7 @@ const latestTickMs = useMemo(() => {
           <div className="flex items-center gap-3 justify-self-start">
             <div>
               <div className="text-lg sm:text-xl font-extrabold tracking-wide text-neutral-950">
-                                  <div className="inline-flex items-center justify-center gap-3.5 rounded-xl bg-[#0b1118] px-4 py-2 ring-1 ring-amber-400/60 shadow-sm mb-1 shrink-0">
+                                  <div className="inline-flex items-center justify-center gap-3.5 rounded-xl bg-[#0b1118] px-4 py-2.5 ring-1 ring-amber-400/60 shadow-sm mb-1 shrink-0">
                     <img
                       src="/dq-icon.png"
                       alt="Dream Quantum Logo"
@@ -1369,7 +1369,7 @@ const latestTickMs = useMemo(() => {
                     <img
                       src="/dq-wordmark.png"
                       alt="DREAM QUANTUM TERMINAL"
-                      className="h-10 sm:h-11 w-auto object-contain self-center shrink-0"
+                      className="h-11 sm:h-12 w-auto object-contain self-center overflow-visible shrink-0"
                     />
                   </div>
               </div>
