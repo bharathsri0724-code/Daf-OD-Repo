@@ -1466,11 +1466,20 @@ const latestTickMs = useMemo(() => {
             <button
               type="button"
               onClick={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
-              className="h-7 inline-flex items-center gap-1 rounded-lg bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2 text-[10px] font-semibold text-neutral-900 transition whitespace-nowrap cursor-pointer"
+              className="h-7 inline-flex items-center gap-1 rounded-lg bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2 text-[10px] font-semibold text-neutral-900 transition whitespace-nowrap cursor-pointer shrink-0"
               title="Switch between Dark and Light terminal theme"
             >
-              <span>{themeMode === "dark" ? "\u2600" : "\u263e"}</span>
-              <span className="hidden sm:inline">{themeMode === "dark" ? "Light" : "Dark"}</span>
+              {themeMode === "dark" ? (
+                <svg className="w-3.5 h-3.5 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                </svg>
+              ) : (
+                <svg className="w-3.5 h-3.5 text-slate-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                </svg>
+              )}
+              <span>{themeMode === "dark" ? "Light" : "Dark"}</span>
             </button>
 
             {/* Profile + 3-Line Menu Trigger */}
