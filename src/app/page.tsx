@@ -1462,12 +1462,13 @@ const latestTickMs = useMemo(() => {
               Sync
             </button>
 
-            {/* Light / Dark Theme Toggle */}
+            {/* Light / Dark Theme Toggle (Symbol Only) */}
             <button
               type="button"
               onClick={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
-              className="h-7 inline-flex items-center gap-1 rounded-lg bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2 text-[10px] font-semibold text-neutral-900 transition whitespace-nowrap cursor-pointer shrink-0"
-              title="Switch between Dark and Light terminal theme"
+              aria-label={themeMode === "dark" ? "Switch to Light theme" : "Switch to Dark theme"}
+              title={themeMode === "dark" ? "Switch to Light theme" : "Switch to Dark theme"}
+              className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] text-neutral-900 transition cursor-pointer shrink-0"
             >
               {themeMode === "dark" ? (
                 <svg className="w-3.5 h-3.5 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -1479,7 +1480,6 @@ const latestTickMs = useMemo(() => {
                   <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
                 </svg>
               )}
-              <span>{themeMode === "dark" ? "Light" : "Dark"}</span>
             </button>
 
             {/* Profile + 3-Line Menu Trigger */}
