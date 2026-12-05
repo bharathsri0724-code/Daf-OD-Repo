@@ -649,6 +649,20 @@ export default function SportsbookTerminalPage() {
   const [unitBankroll, setUnitBankroll] = useState<number>(25000);
   const [steamChime, setSteamChime] = useState<boolean>(false);
   const [copiedSignals, setCopiedSignals] = useState<boolean>(false);
+  const [themeMode, setThemeMode] = useState<"light" | "dark">("dark");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("dq_theme_mode");
+      if (saved === "light" || saved === "dark") setThemeMode(saved);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("dq_theme_mode", themeMode);
+    } catch {}
+  }, [themeMode]);
   useEffect(() => {
     try {
       const savedBankroll = window.localStorage.getItem("dq_unit_bankroll");
@@ -1382,7 +1396,7 @@ const latestTickMs = useMemo(() => {
     : formatInr(0);
 
   return (
-    <div className={canvasBg}>
+    <div className={`${canvasBg} ${themeMode === "dark" ? "dq-dark" : ""}`}>
       <header className="border-b border-[#cbd5e1] bg-[#f8fafc] px-5 py-1.5 flex flex-col gap-1.5.5 shadow-2xs">
         <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-3">
           <div className="flex items-center gap-3 justify-self-start">
@@ -1446,6 +1460,17 @@ const latestTickMs = useMemo(() => {
             >
               <IconRefresh spinning={loadingData} />
               Sync
+            </button>
+
+            {/* Light / Dark Theme Toggle */}
+            <button
+              type="button"
+              onClick={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
+              className="h-8 inline-flex items-center gap-1 rounded-xl bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] px-2.5 text-[11px] font-semibold text-neutral-900 transition whitespace-nowrap cursor-pointer"
+              title="Switch between Dark and Light terminal theme"
+            >
+              <span>{themeMode === "dark" ? "\u2600" : "\u263e"}</span>
+              <span className="hidden sm:inline">{themeMode === "dark" ? "Light" : "Dark"}</span>
             </button>
 
             {/* Profile + 3-Line Menu Trigger */}

@@ -4,3 +4,96 @@
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
+
+/* Dream Quantum Terminal ? Scoped Dark Mode */
+.dq-dark {
+  background-color: #060b12 !important;
+  color: #f1f5f9 !important;
+  color-scheme: dark;
+}
+
+.dq-dark header {
+  background-color: #0b121d !important;
+  border-color: #1e293b !important;
+}
+
+.dq-dark .bg-white {
+  background-color: #0d1624 !important;
+}
+
+.dq-dark .bg-\[\#f8fafc\],
+.dq-dark .bg-\[\#f1f5f9\],
+.dq-dark .bg-\[\#eef2f6\] {
+  background-color: #111c2d !important;
+}
+
+.dq-dark .hover\:bg-\[\#f1f5f9\]:hover,
+.dq-dark .hover\:bg-neutral-50:hover {
+  background-color: #18263c !important;
+}
+
+.dq-dark .border-\[\#cbd5e1\],
+.dq-dark .border-\[\#e2e8f0\],
+.dq-dark .border-neutral-100,
+.dq-dark .border-neutral-200 {
+  border-color: #1e293b !important;
+}
+
+.dq-dark .text-neutral-950,
+.dq-dark .text-neutral-900 {
+  color: #f8fafc !important;
+}
+
+.dq-dark .text-neutral-800,
+.dq-dark .text-neutral-700 {
+  color: #cbd5e1 !important;
+}
+
+.dq-dark .text-neutral-600,
+.dq-dark .text-neutral-500 {
+  color: #94a3b8 !important;
+}
+
+.dq-dark .text-emerald-950,
+.dq-dark .text-emerald-900,
+.dq-dark .text-emerald-800,
+.dq-dark .text-emerald-700 {
+  color: #34d399 !important;
+}
+
+.dq-dark .bg-emerald-50,
+.dq-dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+.dq-dark .border-emerald-300 {
+  border-color: rgba(52, 211, 153, 0.35) !important;
+}
+
+.dq-dark .text-amber-950,
+.dq-dark .text-amber-900,
+.dq-dark .text-amber-800 {
+  color: #fbbf24 !important;
+}
+
+.dq-dark .bg-amber-50,
+.dq-dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+}
+
+.dq-dark .text-rose-800,
+.dq-dark .text-rose-700 {
+  color: #fb7185 !important;
+}
+
+.dq-dark .bg-rose-50,
+.dq-dark .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+}
+
+.dq-dark input,
+.dq-dark select {
+  background-color: #09101a !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
