@@ -244,6 +244,7 @@ function clampPct(val: number): number {
 }
 
 function CollapsibleCalendarPicker({
+  themeMode = "light",
   selectedDate,
   onSelectDate,
   dateCounts,
@@ -253,6 +254,7 @@ function CollapsibleCalendarPicker({
   onSelectDate: (next: string) => void;
   dateCounts: Map<string, number>;
   allDates: [string, number][];
+  themeMode?: "light" | "dark";
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -313,15 +315,15 @@ function CollapsibleCalendarPicker({
         <button
           type="button"
           onClick={() => setIsOpen((v) => !v)}
-          className="flex items-center justify-between w-full text-left text-xs font-bold text-slate-900"
+          className={`flex items-center justify-between w-full text-left text-xs font-bold ${themeMode === "dark" ? "text-white" : "text-neutral-950"}`}
         >
           <span>
             Calendar & Dates{" "}
-            <span className="font-mono font-semibold text-slate-700">
+            <span className={`font-mono font-semibold ${themeMode === "dark" ? "text-white" : "text-neutral-900"}`}>
               {selectedDate ? `(${selectedDate})` : `(${allDates.length})`}
             </span>
           </span>
-          <span className="text-[11px] font-mono text-neutral-700 bg-[#f1f5f9] border border-[#cbd5e1] px-2 py-0.5 rounded-md">
+          <span className={`text-[11px] font-mono px-2 py-0.5 rounded-md border ${themeMode === "dark" ? "text-white bg-white/10 border-white/25" : "text-neutral-900 bg-[#f1f5f9] border-[#cbd5e1]"}`}>
             {isOpen ? "Hide ▲" : "Expand ▼"}
           </span>
         </button>
@@ -617,6 +619,17 @@ function IconChevron({ open }: { open: boolean }) {
       <polyline points="6 9 12 15 18 9" />
     </svg>
   );
+}
+
+function marketFilterPillClass(active: boolean, isDark: boolean): string {
+  if (isDark) {
+    return active
+      ? "bg-amber-400 text-neutral-950 border-amber-300 font-bold shadow-2xs"
+      : "bg-[#0f172a] text-slate-200 border-white/15 hover:border-white/35";
+  }
+  return active
+    ? "bg-neutral-900 text-white border-neutral-900 font-bold"
+    : "bg-white text-neutral-800 border-[#cbd5e1] hover:border-neutral-500";
 }
 
 export default function SportsbookTerminalPage() {
@@ -1007,7 +1020,7 @@ export default function SportsbookTerminalPage() {
     } catch {}
   }, [steamChime]);
 
-  const [activeTab, setActiveTab] = useState<"MARKETS" | "LIVE_FEED" | "RESULTS" | "SETTLED">("MARKETS");
+  const [activeTab, setActiveTab] = useState<"MARKETS" | "LIVE_FEED" | "IN_PLAY" | "RESULTS" | "SETTLED">("MARKETS");
   const [sortMode, setSortMode] = useState<BoardSortMode>("EDGE_DESC");
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -1018,7 +1031,7 @@ export default function SportsbookTerminalPage() {
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedLeague, setSelectedLeague] = useState("ALL");
   const [selectedSide, setSelectedSide] = useState<"ALL" | "Over" | "Under">("ALL");
-  const [selectedPredictionFilter, setSelectedPredictionFilter] = useState<"ALL" | "STRONG" | "VALUE" | "HOLD" | "AVOID">("ALL");
+  const [selectedPredictionFilter, setSelectedPredictionFilter] = useState<"ALL" | "STRONG_OVER" | "STRONG_UNDER" | "VALUE_OVER" | "VALUE_UNDER" | "HOLD" | "AVOID">("ALL");
   const [selectedPoint, setSelectedPoint] = useState<string>("ALL");
   const [minOdds, setMinOdds] = useState<number>(1.01);
   const [maxOdds, setMaxOdds] = useState<number>(100.0);
@@ -1368,7 +1381,7 @@ export default function SportsbookTerminalPage() {
         return false;
       }
       if (
-        activeTab === "LIVE_FEED" &&
+        (activeTab === "LIVE_FEED" || activeTab === "IN_PLAY") &&
         !line.is_live_window &&
         !liveMatch?.isLive
       ) {
@@ -1674,16 +1687,63 @@ const latestTickMs = useMemo(() => {
     return liveFeatures
       .map((lf) => ({ lf, tier: getTierInfo(lf) }))
       .filter(({ lf, tier }) => {
-        if (selectedPredictionFilter !== "ALL" && tier.bucket !== selectedPredictionFilter) {
+        const statusUpper = String((lf as unknown as { match_status?: string; status?: string }).match_status || (lf as unknown as { status?: string }).status || "").toUpperCase();
+        const scoreUpper = String(lf.score_label || "").toUpperCase();
+        const isFinished =
+          /(?:^|\b)(FT|AET|PEN|FINISHED|ENDED|CANCELLED|POSTPONED)(?:\b|$)/.test(statusUpper) ||
+          /(?:^|\b)(FT|AET|PEN)(?:\b|$)/.test(scoreUpper);
+        const minuteNum = Number(lf.match_minute);
+        if (isFinished || !Number.isFinite(minuteNum) || minuteNum <= 0) {
           return false;
+        }
+        const cleanId = String(lf.match_id || "").replace(/^dafabet_/, "");
+        const liveMatch =
+          liveScoreByMatchId.get(String(lf.match_id)) ??
+          liveScoreByMatchId.get(cleanId) ??
+          liveScoreByMatchId.get(`dafabet_${cleanId}`) ??
+          matchLiveScore(String(lf.home_team || ""), String(lf.away_team || ""), liveScores);
+        if (liveMatch?.isCompleted) {
+          return false;
+        }
+        const matchedActiveScore = matchLiveScore(
+          String(lf.home_team || ""),
+          String(lf.away_team || ""),
+          activeLiveScoresList
+        );
+        const matchesActiveFeed = Boolean(liveMatch?.isLive) || Boolean(matchedActiveScore?.isLive);
+        if ((activeTab === "IN_PLAY" || activeTab === "LIVE_FEED") && !matchesActiveFeed) {
+          return false;
+        }
+        if (selectedPredictionFilter === "STRONG_OVER") {
+          return tier.bucket === "STRONG" && lf.outcome_name === "Over";
+        }
+        if (selectedPredictionFilter === "STRONG_UNDER") {
+          return tier.bucket === "STRONG" && lf.outcome_name === "Under";
+        }
+        if (selectedPredictionFilter === "VALUE_OVER") {
+          return tier.bucket === "VALUE" && lf.outcome_name === "Over";
+        }
+        if (selectedPredictionFilter === "VALUE_UNDER") {
+          return tier.bucket === "VALUE" && lf.outcome_name === "Under";
+        }
+        if (selectedPredictionFilter === "HOLD" || selectedPredictionFilter === "AVOID") {
+          if (tier.bucket !== selectedPredictionFilter) return false;
         }
         if (selectedSide !== "ALL" && lf.outcome_name !== selectedSide) {
           return false;
         }
         return true;
       })
-      .sort((a, b) => a.tier.rank - b.tier.rank || b.lf.edge_pct - a.lf.edge_pct);
-  }, [liveFeatures, livePredictionMap, selectedPredictionFilter, selectedSide]);
+      .sort((a, b) => {
+        const aPlayable = Number(a.lf.curr_odds) >= 1.35 ? 0 : 1;
+        const bPlayable = Number(b.lf.curr_odds) >= 1.35 ? 0 : 1;
+        if (aPlayable !== bPlayable) return aPlayable - bPlayable;
+        if (a.tier.rank !== b.tier.rank) return a.tier.rank - b.tier.rank;
+        const winDiff = (Number(b.lf.live_model_win_pct) || 0) - (Number(a.lf.live_model_win_pct) || 0);
+        if (Math.abs(winDiff) >= 0.1) return winDiff;
+        return (Number(b.lf.edge_pct) || 0) - (Number(a.lf.edge_pct) || 0);
+      });
+  }, [activeLiveScoresList, activeTab, liveFeatures, livePredictionMap, liveScoreByMatchId, liveScores, selectedPredictionFilter, selectedSide]);
 
   if (!authReady) {
     return (
@@ -1811,16 +1871,16 @@ const latestTickMs = useMemo(() => {
           <div className="flex items-center gap-3 justify-self-start">
             <div>
               <div className="text-lg sm:text-xl font-extrabold tracking-wide text-neutral-950">
-                                  <div className="inline-flex items-center justify-center gap-3.5 rounded-xl bg-[#0b1118] px-4 py-2.5 ring-1 ring-amber-400/60 shadow-sm mb-1 shrink-0">
+                                  <div className="inline-flex items-center justify-center gap-4 rounded-2xl bg-[#0b1118] px-5 py-3 ring-1 ring-amber-400/60 shadow-sm mb-1 shrink-0 text-xl sm:text-2xl font-extrabold">
                     <img
                       src="/dq-icon.png"
                       alt="Dream Quantum Logo"
-                      className="h-11 sm:h-12 w-auto object-contain self-center shrink-0"
+                      className="h-14 sm:h-16 w-auto object-contain self-center shrink-0"
                     />
                     <img
                       src="/dq-wordmark.png"
                       alt="DREAM QUANTUM TERMINAL"
-                      className="h-11 sm:h-12 w-auto object-contain self-center overflow-visible shrink-0"
+                      className="h-14 sm:h-16 w-auto object-contain self-center overflow-visible shrink-0"
                     />
                   </div>
               </div>
@@ -1829,19 +1889,13 @@ const latestTickMs = useMemo(() => {
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   QUANTUM ENGINE &bull; Real-Time Telemetry &amp; Verified Settlements
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#f1f5f9] border border-[#cbd5e1] text-neutral-700 font-semibold">
-                  SETTLED: 266
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-800 font-semibold">
-                  GRADED: 62
-                </span>
               </div>
             </div>
           </div>
 
           <div className="justify-self-center flex items-center justify-center">
-            <div className="h-12 w-28 rounded-xl bg-[#071521] border border-amber-400/70 shadow-xs overflow-hidden flex items-center justify-center">
-                                                        <div className="relative h-28 w-72 sm:h-32 sm:w-80 overflow-hidden rounded-2xl bg-[#07131d] ring-1 ring-amber-400/70 shadow-md shrink-0">
+            <div className="h-20 w-52 sm:h-24 sm:w-64 rounded-2xl bg-[#071521] border border-amber-400/70 shadow-sm overflow-hidden flex items-center justify-center">
+              <div className="relative h-full w-full overflow-hidden rounded-2xl bg-[#07131d] ring-1 ring-amber-400/70 shadow-md shrink-0">
                 <video
                   src="/brand-crest.mp4"
                   autoPlay
@@ -1880,15 +1934,15 @@ const latestTickMs = useMemo(() => {
               onClick={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
               aria-label={themeMode === "dark" ? "Switch to Light theme" : "Switch to Dark theme"}
               title={themeMode === "dark" ? "Switch to Light theme" : "Switch to Dark theme"}
-              className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] text-neutral-900 transition cursor-pointer shrink-0"
+              className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border transition cursor-pointer shrink-0 ${themeMode === "dark" ? "bg-[#0f172a] hover:bg-[#1e293b] border-white/25 text-white" : "bg-white hover:bg-[#f1f5f9] border-[#cbd5e1] text-neutral-900"}`}
             >
               {themeMode === "dark" ? (
-                <svg className="w-3.5 h-3.5 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <svg className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="12" cy="12" r="4" />
                   <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
                 </svg>
               ) : (
-                <svg className="w-3.5 h-3.5 text-slate-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <svg className="w-3.5 h-3.5 text-neutral-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
                 </svg>
               )}
@@ -2452,13 +2506,22 @@ const latestTickMs = useMemo(() => {
               Day Board
             </button>
             <button
-              onClick={() => setActiveTab("LIVE_FEED")}
+              onClick={() => { setActiveTab("LIVE_FEED"); setSelectedPredictionFilter("ALL"); }}
               className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
                 activeTab === "LIVE_FEED" ? "bg-rose-700 text-white shadow-2xs"
                   : "text-neutral-700 hover:text-neutral-950"
               }`}
             >
               Live Feed ({liveMatchCount})
+            </button>
+            <button
+              onClick={() => setActiveTab("IN_PLAY")}
+              className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
+                activeTab === "IN_PLAY" ? "bg-emerald-700 text-white shadow-2xs"
+                  : "text-neutral-700 hover:text-neutral-950"
+              }`}
+            >
+              In-Play ({liveTrackerItems.length})
             </button>
             <button
               onClick={() => setActiveTab("RESULTS")}
@@ -2478,6 +2541,11 @@ const latestTickMs = useMemo(() => {
             >
               Settled ({gradedOutcomes.length})
             </button>
+            <span
+              className="h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center bg-emerald-50 border border-emerald-300 text-emerald-800"
+            >
+              Graded (62)
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums flex-nowrap">
@@ -2576,10 +2644,7 @@ const latestTickMs = useMemo(() => {
                     key={opt.key}
                     type="button"
                     onClick={() => setWindowFilter(opt.key)}
-                    className={`rounded-xl py-1.5 px-2 text-xs font-semibold border transition ${
-                      active ? "bg-neutral-900 text-white border-neutral-900 font-bold"
-                        : "bg-white text-neutral-800 border-[#cbd5e1] hover:border-neutral-500"
-                    }`}
+                    className={`rounded-xl py-1.5 px-2 text-xs font-semibold border transition ${marketFilterPillClass(active, themeMode === "dark")}`}
                   >
                     {opt.label}
                   </button>
@@ -2588,7 +2653,7 @@ const latestTickMs = useMemo(() => {
             </div>
           </div>
 
-          <CollapsibleCalendarPicker
+          <CollapsibleCalendarPicker themeMode={themeMode}
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
             dateCounts={dateCountsMap}
@@ -2621,10 +2686,7 @@ const latestTickMs = useMemo(() => {
                 <button
                   key={s}
                   onClick={() => setSelectedSide(s)}
-                  className={`rounded-xl py-1.5 text-xs font-semibold border transition ${
-                    selectedSide === s ? "bg-neutral-900 text-white border-neutral-900 font-bold"
-                      : "bg-white text-neutral-800 border-[#cbd5e1] hover:border-neutral-500"
-                  }`}
+                  className={`rounded-xl py-1.5 text-xs font-semibold border transition ${marketFilterPillClass(selectedSide === s, themeMode === "dark")}`}
                 >
                   {s}
                 </button>
@@ -2647,36 +2709,6 @@ const latestTickMs = useMemo(() => {
                 </option>
               ))}
             </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-neutral-800 mb-1.5">
-              Prediction Priority
-            </label>
-            <div className="grid grid-cols-3 gap-1.5">
-              {(
-                [
-                  { id: "ALL", label: "All" },
-                  { id: "STRONG", label: "Strong" },
-                  { id: "VALUE", label: "Value" },
-                  { id: "HOLD", label: "Hold" },
-                  { id: "AVOID", label: "Avoid" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setSelectedPredictionFilter(opt.id)}
-                  className={`rounded-xl py-1.5 px-2 text-xs font-semibold border transition ${
-                    selectedPredictionFilter === opt.id
-                      ? "bg-neutral-900 text-white border-neutral-900 font-bold"
-                      : "bg-white text-neutral-800 border-[#cbd5e1] hover:border-neutral-500"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -2735,20 +2767,89 @@ const latestTickMs = useMemo(() => {
         </aside>
 
         <section className="lg:col-span-6 space-y-3">
-          {activeTab === "LIVE_FEED" && (
+          {(activeTab === "LIVE_FEED" || activeTab === "IN_PLAY") && (
             <>
             <div className="mb-4 rounded-2xl bg-white border border-[#cbd5e1] p-4 shadow-2xs space-y-3">
               <div className="flex items-center justify-between flex-nowrap gap-1.5">
                 <div className="flex items-center gap-1.5">
                   <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping" />
                   <h2 className="text-sm font-extrabold text-neutral-900">
-                    In-Play Live Totals Tracker ({liveTrackerItems.length} lines)
+                    {activeTab === "IN_PLAY" ? "In-Play Live Matches" : "Live Feed Odds Tracker"} ({liveTrackerItems.length} lines)
                   </h2>
                 </div>
                 <span className="text-[11px] font-mono text-neutral-500">
                   Strong &gt; Value &gt; Hold &gt; Avoid
                 </span>
               </div>
+              {activeTab === "IN_PLAY" && (
+                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                  {(
+                    [
+                      { id: "ALL", label: "All" },
+                      { id: "STRONG_OVER", label: "Strong Over" },
+                      { id: "STRONG_UNDER", label: "Strong Under" },
+                      { id: "VALUE_OVER", label: "Value Over" },
+                      { id: "VALUE_UNDER", label: "Value Under" },
+                      { id: "HOLD", label: "Hold" },
+                      { id: "AVOID", label: "Avoid" },
+                    ] as const
+                  ).map((opt) => {
+                    const isDark = themeMode === "dark";
+                    const isActive = selectedPredictionFilter === opt.id;
+                    const pillTone =
+                      opt.id === "STRONG_OVER" || opt.id === "STRONG_UNDER"
+                        ? isActive
+                          ? isDark
+                            ? "bg-emerald-500 text-neutral-950 border-emerald-300 shadow-2xs"
+                            : "bg-emerald-700 text-white border-emerald-800 shadow-2xs"
+                          : isDark
+                          ? "bg-emerald-950/75 text-emerald-200 border-emerald-600/80 hover:bg-emerald-900/80"
+                          : "bg-emerald-100 text-emerald-950 border-emerald-400 hover:bg-emerald-200"
+                        : opt.id === "VALUE_OVER" || opt.id === "VALUE_UNDER"
+                        ? isActive
+                          ? isDark
+                            ? "bg-orange-400 text-neutral-950 border-orange-200 shadow-2xs"
+                            : "bg-orange-600 text-white border-orange-700 shadow-2xs"
+                          : isDark
+                          ? "bg-orange-950/75 text-orange-200 border-orange-600/80 hover:bg-orange-900/80"
+                          : "bg-orange-100 text-orange-950 border-orange-400 hover:bg-orange-200"
+                        : opt.id === "HOLD"
+                        ? isActive
+                          ? isDark
+                            ? "bg-sky-400 text-neutral-950 border-sky-200 shadow-2xs"
+                            : "bg-sky-700 text-white border-sky-800 shadow-2xs"
+                          : isDark
+                          ? "bg-sky-950/75 text-sky-200 border-sky-600/80 hover:bg-sky-900/80"
+                          : "bg-sky-100 text-sky-950 border-sky-400 hover:bg-sky-200"
+                        : opt.id === "AVOID"
+                        ? isActive
+                          ? isDark
+                            ? "bg-rose-500 text-white border-rose-300 shadow-2xs"
+                            : "bg-rose-700 text-white border-rose-800 shadow-2xs"
+                          : isDark
+                          ? "bg-rose-950/75 text-rose-200 border-rose-600/80 hover:bg-rose-900/80"
+                          : "bg-rose-100 text-rose-950 border-rose-400 hover:bg-rose-200"
+                        : isActive
+                        ? isDark
+                          ? "bg-amber-400 text-neutral-950 border-amber-300 shadow-2xs"
+                          : "bg-neutral-900 text-white border-neutral-950 shadow-2xs"
+                        : isDark
+                        ? "bg-neutral-900 text-neutral-100 border-neutral-600 hover:bg-neutral-800"
+                        : "bg-white text-neutral-900 border-neutral-400 hover:bg-neutral-100";
+
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setSelectedPredictionFilter(opt.id)}
+                        className={`rounded-lg py-1 px-2.5 text-[11px] font-bold border transition whitespace-nowrap ${pillTone}`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {liveTrackerItems.length === 0 ? (
                 <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-3 text-xs text-neutral-600">
@@ -2773,22 +2874,48 @@ const latestTickMs = useMemo(() => {
                       ? `U ${lf.point} @ ${lf.curr_odds.toFixed(2)}`
                       : `U ${lf.point} @ ${pairedOdds}`;
 
+                    const isDarkCard = themeMode === "dark";
+                    const cardToneClass =
+                      tier.bucket === "STRONG"
+                        ? isDarkCard
+                          ? "border-emerald-600/80 bg-emerald-950/45 text-neutral-100"
+                          : "border-emerald-300 bg-emerald-50/90 text-neutral-900"
+                        : tier.bucket === "VALUE"
+                        ? isDarkCard
+                          ? "border-orange-600/80 bg-orange-950/40 text-neutral-100"
+                          : "border-orange-300 bg-orange-50/90 text-neutral-900"
+                        : tier.bucket === "AVOID"
+                        ? isDarkCard
+                          ? "border-rose-600/80 bg-rose-950/40 text-neutral-100"
+                          : "border-rose-300 bg-rose-50/90 text-neutral-900"
+                        : isDarkCard
+                        ? "border-sky-600/80 bg-sky-950/40 text-neutral-100"
+                        : "border-sky-300 bg-sky-50/90 text-neutral-900";
+
                     const badgeClass =
                       tier.bucket === "STRONG"
-                        ? "px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]"
+                        ? isDarkCard
+                          ? "px-2 py-0.5 rounded bg-emerald-400 text-neutral-950 font-bold text-[10px]"
+                          : "px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]"
                         : tier.bucket === "VALUE"
-                        ? "px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-bold text-[10px]"
+                        ? isDarkCard
+                          ? "px-2 py-0.5 rounded bg-orange-400 text-neutral-950 font-bold text-[10px]"
+                          : "px-2 py-0.5 rounded bg-orange-200 text-orange-950 font-bold text-[10px]"
                         : tier.bucket === "AVOID"
-                        ? "px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]"
-                        : "px-2 py-0.5 rounded bg-neutral-200 text-neutral-700 font-semibold text-[10px]";
+                        ? isDarkCard
+                          ? "px-2 py-0.5 rounded bg-rose-400 text-neutral-950 font-bold text-[10px]"
+                          : "px-2 py-0.5 rounded bg-rose-200 text-rose-950 font-bold text-[10px]"
+                        : isDarkCard
+                        ? "px-2 py-0.5 rounded bg-sky-400 text-neutral-950 font-bold text-[10px]"
+                        : "px-2 py-0.5 rounded bg-sky-200 text-sky-950 font-bold text-[10px]";
 
                     return (
                       <div
                         key={lf.key}
-                        className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-3 space-y-2"
+                        className={`rounded-xl border p-3 space-y-2 ${cardToneClass}`}
                       >
                         <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="font-bold text-neutral-800 leading-snug">
+                          <span className={`font-bold leading-snug ${themeMode === "dark" ? "text-neutral-100" : "text-neutral-800"}`}>
                             {lf.league}
                           </span>
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-mono font-bold shrink-0">
@@ -2801,28 +2928,28 @@ const latestTickMs = useMemo(() => {
 
                         <div className="space-y-1 pt-1 border-t border-[#e2e8f0] text-xs">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-extrabold text-neutral-900 leading-snug">
+                            <span className={`font-extrabold leading-snug ${themeMode === "dark" ? "text-white" : "text-neutral-900"}`}>
                               {lf.home_team}
                             </span>
                             <span
                               className={`font-mono shrink-0 ${
                                 isOverRow
-                                  ? "font-extrabold text-emerald-800"
-                                  : "font-semibold text-neutral-600"
+                                  ? (themeMode === "dark" ? "font-extrabold text-emerald-300" : "font-extrabold text-emerald-800")
+                                  : (themeMode === "dark" ? "font-semibold text-neutral-300" : "font-semibold text-neutral-600")
                               }`}
                             >
                               {overOddsText}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-extrabold text-neutral-900 leading-snug">
+                            <span className={`font-extrabold leading-snug ${themeMode === "dark" ? "text-white" : "text-neutral-900"}`}>
                               {lf.away_team}
                             </span>
                             <span
                               className={`font-mono shrink-0 ${
                                 !isOverRow
-                                  ? "font-extrabold text-emerald-800"
-                                  : "font-semibold text-neutral-600"
+                                  ? (themeMode === "dark" ? "font-extrabold text-emerald-300" : "font-extrabold text-emerald-800")
+                                  : (themeMode === "dark" ? "font-semibold text-neutral-300" : "font-semibold text-neutral-600")
                               }`}
                             >
                               {underOddsText}
@@ -2832,7 +2959,7 @@ const latestTickMs = useMemo(() => {
 
                         <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#e2e8f0] text-[11px] font-mono">
                           <div className="space-y-0.5">
-                            <div className="text-neutral-700 font-semibold">
+                            <div className={`font-semibold ${themeMode === "dark" ? "text-neutral-200" : "text-neutral-700"}`}>
                               Win {lf.live_model_win_pct}%
                             </div>
                             <div
