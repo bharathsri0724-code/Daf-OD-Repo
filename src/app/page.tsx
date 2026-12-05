@@ -500,11 +500,8 @@ function OddsSparkline({ values }: { values: number[] }) {
   if (!values || values.length < 2) {
     return (
       <div className="text-[11px] text-neutral-500">
-{selectedSport !== "ALL" && (
-<div className="text-[11px] text-neutral-500">
-        Single snapshot captured — more ticks plot drift curve.
+        Single snapshot captured ? more ticks plot drift curve.
       </div>
-          )}
     );
   }
   const min = Math.min(...values);
