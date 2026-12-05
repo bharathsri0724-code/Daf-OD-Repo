@@ -648,6 +648,7 @@ export default function SportsbookTerminalPage() {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [unitBankroll, setUnitBankroll] = useState<number>(25000);
   const [steamChime, setSteamChime] = useState<boolean>(false);
+  const [copiedSignals, setCopiedSignals] = useState<boolean>(false);
   useEffect(() => {
     try {
       const savedBankroll = window.localStorage.getItem("dq_unit_bankroll");
@@ -1496,29 +1497,50 @@ const latestTickMs = useMemo(() => {
                     </span>
                   </div>
 
-                  {/* Unique Feature 1: Smart Unit & Kelly Stake Sizing */}
+                  {/* Pipeline Health & One-Click 12H/24H Signal Export */}
                   <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-extrabold uppercase tracking-wider text-neutral-700">
-                        Unit Bankroll Sizing (?)
+                        Pipeline & DB Health
                       </span>
-                      <span className="text-[10px] font-mono text-emerald-700 font-bold">
-                        1U = ₹{Math.round(unitBankroll * 0.02).toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        min={1000}
-                        step={1000}
-                        value={unitBankroll}
-                        onChange={(e) => setUnitBankroll(Math.max(0, Number(e.target.value) || 0))}
-                        className="w-full rounded-lg border border-[#cbd5e1] bg-white px-2.5 py-1 text-xs font-mono font-bold text-neutral-900"
-                      />
-                      <span className="text-[10px] font-mono text-neutral-500 whitespace-nowrap">
-                        0.5U: ₹{Math.round(unitBankroll * 0.01).toLocaleString("en-IN")}
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-mono font-bold">
+                        14d Prune Ready
                       </span>
                     </div>
+                    <div className="flex items-center justify-between text-[11px] font-mono text-neutral-600">
+                      <span>Active Signals: {patternAlerts.length}</span>
+                      <span>Feed Age: {tickAgeMinutes}m</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const formatList = (title: string, list: typeof patternAlerts) => {
+                          if (!list.length) return `${title}: None`;
+                          return [
+                            `${title} (${list.length}):`,
+                            ...list.slice(0, 6).map(
+                              (s) =>
+                                `- ${s.home_team} vs ${s.away_team} | ${s.outcome_name} ${s.point} @ ${s.odds.toFixed(2)} (${s.winRatioPct}% | ${s.wins}W-${s.losses}L | ${s.hoursToKickoff}h)`
+                            ),
+                          ].join("\n");
+                        };
+                        const p12 = patternAlerts.filter((a) => a.hoursToKickoff <= 12);
+                        const p24 = patternAlerts.filter((a) => a.hoursToKickoff > 12 && a.hoursToKickoff <= 24);
+                        const payload = [
+                          "Dream Quantum Terminal ? 12H/24H Signals",
+                          formatList("12H Window", p12),
+                          formatList("24H Window", p24),
+                        ].join("\n\n");
+                        if (typeof navigator !== "undefined" && navigator.clipboard) {
+                          void navigator.clipboard.writeText(payload);
+                          setCopiedSignals(true);
+                          window.setTimeout(() => setCopiedSignals(false), 2000);
+                        }
+                      }}
+                      className="w-full py-1.5 px-2.5 rounded-lg bg-[#0b1118] hover:bg-[#15202e] text-amber-300 border border-amber-400/50 text-[11px] font-bold transition cursor-pointer"
+                    >
+                      {copiedSignals ? "✓ Copied 12H/24H Signals" : "Copy 12H/24H Signals"}
+                    </button>
                   </div>
 
                   {/* Unique Feature 2: Quick Terminal Modes */}
@@ -2178,7 +2200,7 @@ const latestTickMs = useMemo(() => {
                               {sig.home_team} vs {sig.away_team}
                             </div>
                             <div className="font-mono text-[11px] text-neutral-700">
-                              {sig.outcome_name} {sig.point} @ {sig.odds.toFixed(2)} ? {sig.hoursToKickoff}h
+                              {sig.outcome_name} {sig.point} @ {sig.odds.toFixed(2)} • {sig.hoursToKickoff}h
                             </div>
                           </div>
                           <div className="text-right shrink-0 font-mono">
