@@ -3911,53 +3911,7 @@ const latestTickMs = useMemo(() => {
 
                   <div className="w-full border-t border-neutral-200 dark:border-neutral-800" />
 
-                  <div className="mt-2 flex flex-wrap items-center justify-start gap-1.5 px-1">
-                    {(
-                      [
-                        { id: "ALL", label: "All" },
-                        { id: "STRONG", label: "Strong" },
-                        { id: "VALUE", label: "Value" },
-                        { id: "HOLD", label: "Hold" },
-                        { id: "AVOID", label: "Avoid" },
-                      ] as const
-                    ).map((tf) => {
-                      const active = liveTierFilter === tf.id;
-                      return (
-                        <button
-                          key={tf.id}
-                          type="button"
-                          onClick={() => setLiveTierFilter(tf.id)}
-                          className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
-                            active
-                              ? "bg-neutral-900 text-white dark:bg-emerald-600 dark:text-white"
-                              : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200/80 dark:bg-neutral-800/80 dark:text-neutral-300"
-                          }`}
-                        >
-                          {tf.label}
-                        </button>
-                      );
-                    })}
-
-                    <span className="mx-1 h-3.5 w-px bg-neutral-300 dark:bg-neutral-700" />
-
-                    {(["ALL", "Over", "Under"] as const).map((sideOpt) => {
-                      const active = selectedSide === sideOpt;
-                      return (
-                        <button
-                          key={sideOpt}
-                          type="button"
-                          onClick={() => setSelectedSide(sideOpt)}
-                          className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
-                            active
-                              ? "bg-sky-600 text-white"
-                              : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200/80 dark:bg-neutral-800/80 dark:text-neutral-300"
-                          }`}
-                        >
-                          {sideOpt === "ALL" ? "O/U All" : sideOpt}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  
                 </div>
 
                 {/* Games Start Here: Full Middle Width One-by-One Rows */}
