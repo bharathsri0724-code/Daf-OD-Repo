@@ -1076,6 +1076,8 @@ export default function SportsbookTerminalPage() {
   const notifiedPatternIdsRef = useRef<Set<string>>(new Set());
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedLeague, setSelectedLeague] = useState("ALL");
+  const [isLiveFeedCollapsed, setIsLiveFeedCollapsed] = useState(false);
+  const [isInPlayCollapsed, setIsInPlayCollapsed] = useState(false);
   const [selectedSide, setSelectedSide] = useState<"ALL" | "Over" | "Under">("ALL");
 type SportFilter =
   | "ALL"
