@@ -1777,6 +1777,16 @@ const SPORT_MARKETS: Record<SportFilter, { id: string; label: string }[]> = {
 
     for (const line of filteredLines) {
       const liveMatch = liveScoreByMatchId.get(line.match_id) ?? null;
+      const lineSport = detectSport(
+        (line as { sport?: string }).sport,
+        liveMatch?.leagueName || line.league
+      );
+      if (selectedSport !== "ALL" && lineSport !== selectedSport) {
+        continue;
+      }
+      if ((activeTab === "LIVE_FEED" || activeTab === "IN_PLAY") && !line.is_live_window && !liveMatch?.isLive) {
+        continue;
+      }
       const resolvedOutcome = deriveFinalScoreAndOutcome(line, liveMatch);
       const derivedFinal = resolvedOutcome.finalScore;
 
@@ -1839,7 +1849,7 @@ const SPORT_MARKETS: Record<SportFilter, { id: string; label: string }[]> = {
         }
         return a.league.localeCompare(b.league);
       });
-  }, [filteredLines, liveScoreByMatchId, sortMode]);
+  }, [activeTab, filteredLines, liveScoreByMatchId, selectedSport, sortMode]);
 
   const totalMatchCount = useMemo(
     () => leagueGroups.reduce((acc, g) => acc + g.matches.length, 0),
