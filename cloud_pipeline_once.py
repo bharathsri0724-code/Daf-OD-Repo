@@ -64,7 +64,7 @@ def main() -> int:
         if d_code != 0:
             cl_code = d_code
 
-        n_code = run_step("notify_predictions.py")
+    n_code = run_step("notify_predictions.py")
     return 0 if (c_code == 0 and g_code == 0 and cl_code == 0 and n_code == 0) else 1
 
 
