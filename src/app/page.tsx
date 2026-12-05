@@ -1099,6 +1099,24 @@ const SPORT_OPTIONS: { id: SportFilter; label: string }[] = [
   { id: "ICE_HOCKEY", label: "Ice Hockey" },
 ];
 
+const SPORT_ICONS: Record<SportFilter, string> = {
+  ALL: "??",
+  FOOTBALL: "?",
+  CRICKET: "??",
+  TENNIS: "??",
+  BASKETBALL: "??",
+  TABLE_TENNIS: "??",
+  ICE_HOCKEY: "??",
+};
+
+function resolveItemSport(
+  rawSport?: string | null,
+  ...candidates: Array<string | null | undefined>
+): SportFilter {
+  const combined = candidates.filter(Boolean).join(" | ");
+  return detectSport(rawSport || undefined, combined || undefined);
+}
+
 function matchesSelectedMarket(
   selectedMarket: string,
   rawMarketType?: string | null,
@@ -2912,6 +2930,7 @@ const latestTickMs = useMemo(() => {
                         : "bg-white border-[#cbd5e1] text-neutral-600 hover:text-neutral-950 hover:bg-[#eef2f6]"
                   }`}
                 >
+                  <span aria-hidden="true">{SPORT_ICONS[sp.id]}</span>
                   <span>{sp.label}</span>
                   <span
                     className={`text-[11px] font-semibold tabular-nums ${
@@ -3268,7 +3287,13 @@ const latestTickMs = useMemo(() => {
                 <div className="space-y-4">
                   {SPORT_OPTIONS.filter((sp) => sp.id !== "ALL" && (selectedSport === "ALL" || selectedSport === sp.id)).map((sp) => {
                     const sportItems = liveTrackerItems.filter(
-                      ({ lf }) => detectSport((lf as { sport?: string }).sport, lf.league) === sp.id
+                      ({ lf }) =>
+                        resolveItemSport(
+                          (lf as { sport?: string }).sport,
+                          lf.league,
+                          lf.home_team,
+                          lf.away_team
+                        ) === sp.id
                     );
                     if (sportItems.length === 0) return null;
 
