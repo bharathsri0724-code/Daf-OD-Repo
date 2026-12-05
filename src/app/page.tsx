@@ -1955,7 +1955,7 @@ const latestTickMs = useMemo(() => {
 
             {(() => {
               const picks12h = patternAlerts.filter((a) => a.hoursToKickoff <= 12);
-              const picks24h = patternAlerts.filter((a) => a.hoursToKickoff <= 24);
+              const picks24h = patternAlerts.filter((a) => a.hoursToKickoff > 12 && a.hoursToKickoff <= 24);
               const acca12h = buildPatternAccumulatorLegs(picks12h, 3);
               const acca24h = buildPatternAccumulatorLegs(picks24h, 3);
 
