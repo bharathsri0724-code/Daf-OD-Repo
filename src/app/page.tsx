@@ -1099,15 +1099,64 @@ const SPORT_OPTIONS: { id: SportFilter; label: string }[] = [
   { id: "ICE_HOCKEY", label: "Ice Hockey" },
 ];
 
-const SPORT_ICONS: Record<SportFilter, string> = {
-  ALL: "??",
-  FOOTBALL: "?",
-  CRICKET: "??",
-  TENNIS: "??",
-  BASKETBALL: "??",
-  TABLE_TENNIS: "??",
-  ICE_HOCKEY: "??",
-};
+function SportBadgeIcon({ sport }: { sport: SportFilter }) {
+  switch (sport) {
+    case "FOOTBALL":
+      return (
+        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="12" cy="12" r="9" />
+          <polygon points="12 7 16 10 14.5 15 9.5 15 8 10" />
+        </svg>
+      );
+    case "CRICKET":
+      return (
+        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M14 4l6 6-9 9-6-6 9-9z" />
+          <path d="M5 19l-2 2" />
+          <circle cx="18" cy="18" r="2" />
+        </svg>
+      );
+    case "TENNIS":
+      return (
+        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M6 5.5c3.5 3.5 3.5 9.5 0 13" />
+          <path d="M18 5.5c-3.5 3.5-3.5 9.5 0 13" />
+        </svg>
+      );
+    case "BASKETBALL":
+      return (
+        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3v18" />
+          <path d="M5.5 6.5c3.5 3.5 3.5 7.5 0 11" />
+          <path d="M18.5 6.5c-3.5 3.5-3.5 7.5 0 11" />
+        </svg>
+      );
+    case "TABLE_TENNIS":
+      return (
+        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="10" cy="10" r="6" />
+          <path d="M14.5 14.5L20 20" />
+          <circle cx="19" cy="7" r="2" />
+        </svg>
+      );
+    case "ICE_HOCKEY":
+      return (
+        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M4 5l9 13h6v-3h-4.5L7 4" />
+          <ellipse cx="17" cy="20" rx="3" ry="1.5" />
+        </svg>
+      );
+    default:
+      return (
+        <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+        </svg>
+      );
+  }
+}
 
 function resolveItemSport(
   rawSport?: string | null,
@@ -1573,7 +1622,7 @@ const SPORT_MARKETS: Record<SportFilter, { id: string; label: string }[]> = {
       }
     }
     return map;
-  }, [allFeatures]);
+  }, [allFeatures, liveFeatures, liveScores]);
 
   const availableDates = useMemo(() => {
     const counts = new Map<string, number>();
@@ -1631,11 +1680,36 @@ const SPORT_MARKETS: Record<SportFilter, { id: string; label: string }[]> = {
       ICE_HOCKEY: new Set<string>(),
     };
     for (const line of allFeatures) {
-      const sp = detectSport(
+      const sp = resolveItemSport(
         (line as { sport?: string }).sport,
-        `${line.league || ""} ${line.home_team || ""} ${line.away_team || ""}`
+        line.league,
+        line.home_team,
+        line.away_team
       );
       const id = String(line.match_id || `${line.home_team}_${line.away_team}`);
+      counts.ALL.add(id);
+      counts[sp].add(id);
+    }
+    for (const lf of liveFeatures) {
+      const sp = resolveItemSport(
+        (lf as { sport?: string }).sport,
+        lf.league,
+        lf.home_team,
+        lf.away_team
+      );
+      const id = String(lf.match_id || `${lf.home_team}_${lf.away_team}`);
+      counts.ALL.add(id);
+      counts[sp].add(id);
+    }
+    for (const sc of liveScores) {
+      if (!sc.isLive) continue;
+      const sp = resolveItemSport(
+        (sc as { sport?: string }).sport,
+        sc.leagueName,
+        sc.homeTeam,
+        sc.awayTeam
+      );
+      const id = String(sc.id || `${sc.homeTeam}_${sc.awayTeam}`);
       counts.ALL.add(id);
       counts[sp].add(id);
     }
@@ -2930,7 +3004,7 @@ const latestTickMs = useMemo(() => {
                         : "bg-white border-[#cbd5e1] text-neutral-600 hover:text-neutral-950 hover:bg-[#eef2f6]"
                   }`}
                 >
-                  <span aria-hidden="true">{SPORT_ICONS[sp.id]}</span>
+                  <SportBadgeIcon sport={sp.id} />
                   <span>{sp.label}</span>
                   <span
                     className={`text-[11px] font-semibold tabular-nums ${
