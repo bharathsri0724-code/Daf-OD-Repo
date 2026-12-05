@@ -378,8 +378,7 @@ def send_telegram_result_notifications(graded_rows: list[dict], results_map: dic
     for item in newly_settled_alerts[:15]:
         lines.append(item["line"])
 
-    if _send_telegram_html("
-".join(lines)):
+    if _send_telegram_html("\n".join(lines)):
         now_iso = datetime.now(timezone.utc).isoformat()
         try:
             supabase.table("notified_result_alerts").upsert(

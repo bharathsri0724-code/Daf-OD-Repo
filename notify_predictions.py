@@ -112,13 +112,11 @@ def build_six_hour_all_games_message(
     out = [f"<b>DREAM QUANTAM ? 6H FULL SLATE ({slot_tag})</b>", f"Total 24H Matches Scanned: <b>{total_games}</b>"]
 
     if qualified_lines:
-        out.append(f"
-<b>Rule-Qualified Matches ({len(qualified_lines)}):</b>")
+        out.append(f"<b>Rule-Qualified Matches ({len(qualified_lines)}):</b>")
         out.extend(qualified_lines[:12])
 
     if other_lines:
-        out.append(f"
-<b>All Other Upcoming Matches ({len(other_lines)}):</b>")
+        out.append(f"<b>All Other Upcoming Matches ({len(other_lines)}):</b>")
         out.extend(other_lines[:25])
         if len(other_lines) > 25:
             out.append(f"<i>...and {len(other_lines) - 25} more matches in 24H window</i>")
