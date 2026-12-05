@@ -1,4 +1,4 @@
-name: Dafabet 24x7 Odds & Grader Pipeline
+name: Real-Live 24x7 Grader Pipeline
 
 on:
   schedule:

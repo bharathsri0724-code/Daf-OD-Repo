@@ -14,3 +14,4 @@ Odds Prediction App – UI Concept.pdf
 node_modules/
 tsconfig.tsbuildinfo
 *.py[cod]
+.last_db_cleanup_utc

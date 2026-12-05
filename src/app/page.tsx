@@ -244,6 +244,7 @@ function clampPct(val: number): number {
 }
 
 function CollapsibleCalendarPicker({
+  themeMode = "light",
   selectedDate,
   onSelectDate,
   dateCounts,
@@ -253,6 +254,7 @@ function CollapsibleCalendarPicker({
   onSelectDate: (next: string) => void;
   dateCounts: Map<string, number>;
   allDates: [string, number][];
+  themeMode?: "light" | "dark";
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -313,15 +315,1587 @@ function CollapsibleCalendarPicker({
         <button
           type="button"
           onClick={() => setIsOpen((v) => !v)}
-          className="flex items-center justify-between w-full text-left text-xs font-bold text-slate-900"
+          className={`flex items-center justify-between w-full text-left text-xs font-bold ${themeMode === "dark" ? "text-white" : "text-neutral-950"}`}
         >
+          <span>
+            Calendar & Dates{" "}
+            <span className={`font-mono font-semibold ${themeMode === "dark" ? "text-white" : "text-neutral-900"}`}>
+              {selectedDate ? `(${selectedDate})` : `(${allDates.length})`}
+            </span>
+          </span>
+          <span className={`text-[11px] font-mono px-2 py-0.5 rounded-md border ${themeMode === "dark" ? "text-white bg-white/10 border-white/25" : "text-neutral-900 bg-[#f1f5f9] border-[#cbd5e1]"}`}>
+            {isOpen ? "Hide ▲" : "Expand ▼"}
+          </span>
+        </button>
+      </div>
+
+      {selectedDate && (
+        <div className="flex items-center justify-between text-[11px] bg-[#ecfdf5] border border-emerald-300 text-emerald-900 rounded-lg px-2.5 py-1">
+          <span className="font-mono font-semibold">Filtered: {selectedDate}</span>
+          <button
+            type="button"
+            onClick={() => onSelectDate("")}
+            className="font-bold underline"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
+      {isOpen && (
+        <div className="space-y-2.5 pt-1 border-t border-[#e2e8f0]">
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => onSelectDate(e.target.value)}
+            aria-label="Pick exact calendar date"
+            className="w-full rounded-lg bg-[#f8fafc] border border-[#cbd5e1] px-2.5 py-1.5 text-xs font-mono text-neutral-900 focus:outline-none focus:border-neutral-600"
+          />
+
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => stepMonth(-1)}
+              aria-label="Previous month"
+              className="px-2 py-1 rounded-md bg-[#f1f5f9] hover:bg-[#e2e8f0] border border-[#cbd5e1] text-xs font-mono text-neutral-800"
+            >
+              ‹
+            </button>
+            <span className="text-xs font-semibold text-neutral-900">
+              {monthLabel} ({formatMonthKey(viewYear, viewMonth)})
+            </span>
+            <button
+              type="button"
+              onClick={() => stepMonth(1)}
+              aria-label="Next month"
+              className="px-2 py-1 rounded-md bg-[#f1f5f9] hover:bg-[#e2e8f0] border border-[#cbd5e1] text-xs font-mono text-neutral-800"
+            >
+              ›
+            </button>
           </div>
+
+          <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-mono text-neutral-500">
+            {WEEKDAYS.map((wd) => (
+              <div key={wd} className="py-0.5">
+                {wd}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 gap-1 text-center">
+            {calendarCells.map((cell, idx) => {
+              if (!cell.day || !cell.dateKey) {
+                return <div key={`empty-${idx}`} className="h-8" />;
+              }
+              const count = dateCounts.get(cell.dateKey) ?? 0;
+              const isSelected = selectedDate === cell.dateKey;
+              return (
+                <button
+                  key={cell.dateKey}
+                  type="button"
+                  onClick={() => onSelectDate(isSelected ? "" : cell.dateKey!)}
+                  title={`${cell.dateKey} (${count} lines)`}
+                  className={`h-8 rounded-lg flex flex-col items-center justify-center border text-[11px] font-mono transition ${
+                    isSelected ? "bg-neutral-900 text-white border-neutral-900 font-bold"
+                      : count > 0 ? "bg-[#f1f5f9] text-neutral-900 border-neutral-400 hover:border-neutral-700"
+                      : "bg-[#f8fafc] text-neutral-400 border-[#e2e8f0] hover:border-[#cbd5e1]"
+                  }`}
+                >
+                  <span className="leading-none">{cell.day}</span>
+                  {count > 0 && (
+                    <span
+                      className={`text-[8px] leading-none mt-0.5 ${
+                        isSelected ? "text-emerald-300 font-bold" : "text-emerald-700 font-semibold"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {allDates.length > 0 && (
+            <div className="pt-1 border-t border-[#e2e8f0]">
+              <div className="text-[10px] font-mono text-neutral-500 mb-1.5">
+                All Active Dates ({allDates.length}):
+              </div>
+              <div className="flex flex-nowrap gap-1 max-h-24 overflow-y-auto pr-0.5">
+                {allDates.map(([dKey, count]) => {
+                  const active = selectedDate === dKey;
+                  return (
+                    <button
+                      key={dKey}
+                      type="button"
+                      onClick={() => onSelectDate(active ? "" : dKey)}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-mono border transition ${
+                        active ? "bg-neutral-900 text-white border-neutral-900 font-bold"
+                          : "bg-[#f8fafc] text-neutral-800 border-[#cbd5e1] hover:border-neutral-600"
+                      }`}
+                    >
+                      {dKey} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LineAnatomyBar({ line }: { line: LineFeature }) {
+  const low = Math.min(line.min_odds, line.curr_odds, line.fair_odds);
+  const high = Math.max(line.max_odds, line.curr_odds, line.fair_odds);
+  const span = high - low || 0.01;
+  const nowPos = clampPct(((line.curr_odds - low) / span) * 100);
+  const fairPos = clampPct(((line.fair_odds - low) / span) * 100);
+  const confidenceLabel =
+    line.snapshots >= 5 ? "HIGH DEPTH" : line.snapshots >= 3 ? "BUILDING" : "LOW DATA";
+
+  return (
+    <div className="rounded-xl bg-[#ffffff] border border-[#cbd5e1] p-3 space-y-2">
+      <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-neutral-600">
+        <span>Price Anatomy · Open → Now</span>
+        <span className="text-emerald-700 font-bold">{confidenceLabel}</span>
+      </div>
+
+      <div className="relative h-2 rounded-full bg-[#e2e8f0] overflow-visible my-2">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-neutral-500 to-emerald-600"
+          style={{ width: `${nowPos}%` }}
+        />
+        <div
+          title={`Fair Odds ${line.fair_odds.toFixed(2)}`}
+          className="absolute -top-1 h-4 w-1 rounded-full bg-amber-500"
+          style={{ left: `calc(${fairPos}% - 2px)` }}
+        />
+        <div
+          title={`Current Odds ${line.curr_odds.toFixed(2)}`}
+          className="absolute -top-1 h-4 w-1.5 rounded-full bg-neutral-900"
+          style={{ left: `calc(${nowPos}% - 3px)` }}
+        />
+      </div>
+
+      <div className="flex items-center justify-between text-[10px] font-mono text-neutral-600 tabular-nums">
+        <span>Min {low.toFixed(2)}</span>
+        <span className="text-emerald-700 font-bold">
+          Now {line.curr_odds.toFixed(2)}
+        </span>
+        <span className="text-amber-700 font-bold">
+          Fair {line.fair_odds.toFixed(2)}
+        </span>
+        <span>Max {high.toFixed(2)}</span>
+      </div>
+    </div>
+  );
+}
+
+function OddsSparkline({ values }: { values: number[] }) {
+  if (!values || values.length < 2) {
+    return (
+      <div className="text-[11px] text-neutral-500">
+        Single snapshot captured — more ticks plot drift curve.
+      </div>
+    );
+  }
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 0.01;
+  const w = 220;
+  const h = 36;
+  const pts = values
+    .map((v, i) => {
+      const x = (i / (values.length - 1)) * (w - 10) + 5;
+      const y = h - 5 - ((v - min) / span) * (h - 10);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-9 overflow-visible">
+      <polyline
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        className="text-emerald-600"
+        points={pts}
+      />
+    </svg>
+  );
+}
+
+function IconShield() {
+  return (
+    <svg className="w-5 h-5 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
+function IconRefresh({ spinning }: { spinning?: boolean }) {
+  return (
+    <svg
+      className={`w-3.5 h-3.5 text-neutral-700 ${spinning ? "animate-spin" : ""}`}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+      <path d="M16 16h5v5" />
+    </svg>
+  );
+}
+
+function IconLogout() {
+  return (
+    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </svg>
+  );
+}
+
+function IconFilter() {
+  return (
+    <svg className="w-3.5 h-3.5 text-neutral-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+    </svg>
+  );
+}
+
+function IconFlame() {
+  return (
+    <svg className="w-3.5 h-3.5 text-amber-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+    </svg>
+  );
+}
+
+function IconArrowDown() {
+  return (
+    <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+      <polyline points="7 7 17 17" />
+      <polyline points="17 7 17 17 7 17" />
+    </svg>
+  );
+}
+
+function IconArrowUp() {
+  return (
+    <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+      <polyline points="7 17 17 7" />
+      <polyline points="7 7 17 7 17 17" />
+    </svg>
+  );
+}
+
+function IconTrending() {
+  return (
+    <svg className="w-3.5 h-3.5 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+      <polyline points="16 7 22 7 22 13" />
+    </svg>
+  );
+}
+
+function IconChevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      className={`w-4 h-4 text-neutral-600 transition-transform ${open ? "rotate-180" : ""}`}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+    >
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
+function marketFilterPillClass(active: boolean, isDark: boolean): string {
+  if (isDark) {
+    return active
+      ? "bg-amber-400 text-neutral-950 border-amber-300 font-bold shadow-2xs"
+      : "bg-[#0f172a] text-slate-200 border-white/15 hover:border-white/35";
+  }
+  return active
+    ? "bg-neutral-900 text-white border-neutral-900 font-bold"
+    : "bg-white text-neutral-800 border-[#cbd5e1] hover:border-neutral-500";
+}
+
+export default function SportsbookTerminalPage() {
+  const supabase = useMemo(() => getSupabaseBrowserClient(), []);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [authReady, setAuthReady] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const [emailInput, setEmailInput] = useState("");
+  const [passwordInput, setPasswordInput] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+
+  const [nowMs, setNowMs] = useState<number>(0);
+  const [ticks, setTicks] = useState<RawTick[]>([]);
+  const [results, setResults] = useState<RawResult[]>([]);
+  const [gradedOutcomes, setGradedOutcomes] = useState<RawGradedOutcome[]>([]);
+  const [liveTicks, setLiveTicks] = useState<LiveRawTick[]>([]);
+  const [livePredictions, setLivePredictions] = useState<LivePredictionRow[]>([]);
+  const [liveScores, setLiveScores] = useState<LiveScoreItem[]>([]);
+  const [expandedLeagues, setExpandedLeagues] = useState<Record<string, boolean>>({});
+  const [expandedMatchIds, setExpandedMatchIds] = useState<Record<string, boolean>>({});
+  const [loadingData, setLoadingData] = useState(false);
+  const [autoSync, setAutoSync] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem("dream_quantum_auto_sync") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("dream_quantum_auto_sync", autoSync ? "1" : "0");
+    } catch {
+      // ignore storage quota or privacy mode errors
+    }
+  }, [autoSync]);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [unitBankroll, setUnitBankroll] = useState<number>(25000);
+  const [steamChime, setSteamChime] = useState<boolean>(false);
+  const [copiedSignals, setCopiedSignals] = useState<boolean>(false);
+  const [themeMode, setThemeMode] = useState<"light" | "dark">("dark");
+  const [signalGuard, setSignalGuard] = useState<{
+    minWinPct: number;
+    minSample: number;
+  }>({
+    minWinPct: 70,
+    minSample: 5,
+  });
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("dq_signal_guard_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          setSignalGuard({
+            minWinPct: [0, 70, 75, 80].includes(Number(parsed.minWinPct)) ? Number(parsed.minWinPct) : 70,
+            minSample: [1, 5, 8, 10].includes(Number(parsed.minSample)) ? Number(parsed.minSample) : 5,
+          });
+        }
+      }
+    } catch {
+      // ignore localStorage read errors
+    }
+  }, []);
+
+  const [teamAliases, setTeamAliases] = useState<Array<{ from: string; to: string }>>([
+    { from: "Tochigi Uva FC", to: "Tochigi City FC" },
+  ]);
+  const [aliasFromInput, setAliasFromInput] = useState("");
+  const [aliasToInput, setAliasToInput] = useState("");
+  const [aliasCopied, setAliasCopied] = useState(false);
+  const [contactNote, setContactNote] = useState("");
+  const [contactSending, setContactSending] = useState(false);
+  const [contactStatus, setContactStatus] = useState("");
+
+  const handleSendSupportNote = async () => {
+    const msg = contactNote.trim();
+    if (!msg) return;
+    setContactSending(true);
+    setContactStatus("");
+    try {
+      const res = await fetch("/api/telegram/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "signals",
+          payload: `?? Dream Quantum Terminal ? Support / Note\n\n${msg}`,
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setContactNote("");
+        setContactStatus("Sent to Telegram!");
+        window.setTimeout(() => setContactStatus(""), 3000);
+      } else {
+        setContactStatus(data.message || "Send failed");
+      }
+    } catch {
+      setContactStatus("Network error");
+    } finally {
+      setContactSending(false);
+    }
+  };
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("dq_team_aliases_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setTeamAliases(
+            parsed.filter(
+              (item) =>
+                item &&
+                typeof item.from === "string" &&
+                typeof item.to === "string" &&
+                item.from.trim() &&
+                item.to.trim()
+            )
+          );
+        }
+      }
+    } catch {
+      // ignore localStorage read errors
+    }
+  }, []);
+
+  const saveTeamAliases = (next: Array<{ from: string; to: string }>) => {
+    setTeamAliases(next);
+    try {
+      window.localStorage.setItem("dq_team_aliases_v1", JSON.stringify(next));
+    } catch {
+      // ignore localStorage write errors
+    }
+  };
+
+  const handleAddAlias = () => {
+    const f = aliasFromInput.trim();
+    const t = aliasToInput.trim();
+    if (!f || !t) return;
+    const filtered = teamAliases.filter((a) => a.from.toLowerCase() !== f.toLowerCase());
+    saveTeamAliases([...filtered, { from: f, to: t }]);
+    setAliasFromInput("");
+    setAliasToInput("");
+  };
+
+  const handleRemoveAlias = (fromName: string) => {
+    saveTeamAliases(teamAliases.filter((a) => a.from !== fromName));
+  };
+
+  const handleCopyAliasJson = async () => {
+    const mapObj = Object.fromEntries(teamAliases.map((a) => [a.from, a.to]));
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(mapObj, null, 2));
+      setAliasCopied(true);
+      window.setTimeout(() => setAliasCopied(false), 2500);
+    } catch {
+      // ignore clipboard error
+    }
+  };
+
+  const updateSignalGuard = (patch: Partial<typeof signalGuard>) => {
+    setSignalGuard((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        window.localStorage.setItem("dq_signal_guard_v1", JSON.stringify(next));
+      } catch {
+        // ignore localStorage write errors
+      }
+      return next;
+    });
+  };
+  const [tgState, setTgState] = useState<{
+    loading: boolean;
+    sending: boolean;
+    connected: boolean;
+    botUsername: string;
+    latencyMs: number | null;
+    feedback: string;
+  }>({
+    loading: false,
+    sending: false,
+    connected: false,
+    botUsername: "",
+    latencyMs: null,
+    feedback: "",
+  });
+
+  const buildSignalsPayload = () => {
+    const formatList = (title: string, list: typeof patternAlerts) => {
+      if (!list.length) return `${title}: None`;
+      return [
+        `${title} (${list.length}):`,
+        ...list.slice(0, 6).map(
+          (s) =>
+            `- ${s.home_team} vs ${s.away_team} | ${s.outcome_name} ${s.point} @ ${s.odds.toFixed(2)} (${s.winRatioPct}% | ${s.wins}W-${s.losses}L | ${s.hoursToKickoff}h)`
+        ),
+      ].join("\n");
+    };
+    const qualifiedAlerts = patternAlerts.filter(
+      (a) => a.winRatioPct >= signalGuard.minWinPct && a.wins + a.losses >= signalGuard.minSample
+    );
+    const p12 = qualifiedAlerts.filter((a) => a.hoursToKickoff <= 12);
+    const p24 = qualifiedAlerts.filter((a) => a.hoursToKickoff > 12 && a.hoursToKickoff <= 24);
+    return [
+      "Dream Quantum Terminal ? 12H/24H Signals",
+      formatList("12H Window", p12),
+      formatList("24H Window", p24),
+    ].join("\n\n");
+  };
+
+  const fetchTelegramStatus = async () => {
+    setTgState((prev) => ({ ...prev, loading: true }));
+    try {
+      const res = await fetch("/api/telegram/dispatch", { cache: "no-store" });
+      const data = await res.json();
+      setTgState((prev) => ({
+        ...prev,
+        loading: false,
+        connected: Boolean(data.ok),
+        botUsername: data.botUsername || "",
+        latencyMs: typeof data.latencyMs === "number" ? data.latencyMs : null,
+        feedback: data.ok ? "" : (data.error || ""),
+      }));
+    } catch {
+      setTgState((prev) => ({
+        ...prev,
+        loading: false,
+        connected: false,
+        feedback: "Unable to reach Telegram API",
+      }));
+    }
+  };
+
+  const dispatchTelegram = async (action: "ping" | "signals") => {
+    setTgState((prev) => ({ ...prev, sending: true, feedback: "" }));
+    try {
+      const payload = action === "signals" ? buildSignalsPayload() : undefined;
+      const res = await fetch("/api/telegram/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, payload }),
+      });
+      const data = await res.json();
+      setTgState((prev) => ({
+        ...prev,
+        sending: false,
+        connected: data.ok ? true : prev.connected,
+        feedback: data.message || (data.ok ? "Sent to Telegram!" : "Send failed"),
+      }));
+      if (data.ok) {
+        window.setTimeout(() => {
+          setTgState((prev) => ({ ...prev, feedback: "" }));
+        }, 3500);
+      }
+    } catch {
+      setTgState((prev) => ({
+        ...prev,
+        sending: false,
+        feedback: "Network error sending Telegram message",
+      }));
+    }
+  };
+  const [ghaStatus, setGhaStatus] = useState<{
+    loading: boolean;
+    dispatching: boolean;
+    feedback: string;
+    actionsUrl: string;
+    avgDurationSec: number | null;
+    recentRuns: Array<{
+      id: number;
+      runNumber: number;
+      status: string;
+      conclusion: string | null;
+      updatedAt: string;
+      htmlUrl: string;
+      durationSec: number | null;
+    }>;
+    latestRun: {
+      id: number;
+      runNumber: number;
+      status: string;
+      conclusion: string | null;
+      updatedAt: string;
+      htmlUrl: string;
+      durationSec: number | null;
+    } | null;
+  }>({
+    loading: false,
+    dispatching: false,
+    feedback: "",
+    actionsUrl: "https://github.com/bharathsri0724-code/Daf-OD-Repo/actions/workflows/dafabet-24x7-pipeline.yml",
+    avgDurationSec: null,
+    recentRuns: [],
+    latestRun: null,
+  });
+
+  const fetchGithubActionsStatus = async () => {
+    setGhaStatus((prev) => ({ ...prev, loading: true }));
+    try {
+      const res = await fetch("/api/github-actions", { cache: "no-store" });
+      const data = await res.json();
+      setGhaStatus((prev) => ({
+        ...prev,
+        loading: false,
+        actionsUrl: data.actionsUrl || prev.actionsUrl,
+        avgDurationSec: typeof data.avgDurationSec === "number" ? data.avgDurationSec : null,
+        recentRuns: Array.isArray(data.recentRuns) ? data.recentRuns : [],
+        latestRun: data.latestRun || null,
+        feedback: data.ok ? "" : (data.error || ""),
+      }));
+    } catch {
+      setGhaStatus((prev) => ({ ...prev, loading: false, feedback: "Unable to reach Actions API" }));
+    }
+  };
+
+  const triggerGithubPipeline = async (opts?: { action?: "dispatch" | "rerun"; mode?: "full" | "grade_only"; runId?: number }) => {
+    setGhaStatus((prev) => ({ ...prev, dispatching: true, feedback: "" }));
+    try {
+      const res = await fetch("/api/github-actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(opts || { action: "dispatch", mode: "full" }),
+      });
+      const data = await res.json();
+      setGhaStatus((prev) => ({
+        ...prev,
+        dispatching: false,
+        feedback: data.message || (data.ok ? "Pipeline dispatched!" : "Trigger failed"),
+      }));
+      if (data.ok) {
+        window.setTimeout(() => {
+          void fetchGithubActionsStatus();
+        }, 3000);
+      }
+    } catch {
+      setGhaStatus((prev) => ({ ...prev, dispatching: false, feedback: "Network error triggering run" }));
+    }
+  };
+
+  useEffect(() => {
+    if (profileMenuOpen) {
+      void fetchGithubActionsStatus();
+    }
+  }, [profileMenuOpen]);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("dq_theme_mode");
+      if (saved === "light" || saved === "dark") setThemeMode(saved);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("dq_theme_mode", themeMode);
+    } catch {}
+  }, [themeMode]);
+  useEffect(() => {
+    try {
+      const savedBankroll = window.localStorage.getItem("dq_unit_bankroll");
+      if (savedBankroll) {
+        const parsed = Number(savedBankroll);
+        if (!Number.isNaN(parsed) && parsed >= 0) setUnitBankroll(parsed);
+      }
+      const savedChime = window.localStorage.getItem("dq_steam_chime");
+      if (savedChime === "1") setSteamChime(true);
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("dq_unit_bankroll", String(unitBankroll));
+    } catch {}
+  }, [unitBankroll]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("dq_steam_chime", steamChime ? "1" : "0");
+    } catch {}
+  }, [steamChime]);
+
+  const [activeTab, setActiveTab] = useState<"MARKETS" | "LIVE_FEED" | "IN_PLAY" | "RESULTS" | "SETTLED">("MARKETS");
+  const [sortMode, setSortMode] = useState<BoardSortMode>("EDGE_DESC");
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [windowFilter, setWindowFilter] = useState<WindowFilter>("ALL");
+  const [patternHours, setPatternHours] = useState<12 | 24>(12);
+  const [patternStakeInr, setPatternStakeInr] = useState<number>(500);
+  const notifiedPatternIdsRef = useRef<Set<string>>(new Set());
+  const [selectedDate, setSelectedDate] = useState<string>("");
+  const [selectedLeague, setSelectedLeague] = useState("ALL");
+  const [selectedSide, setSelectedSide] = useState<"ALL" | "Over" | "Under">("ALL");
+  const [selectedPredictionFilter, setSelectedPredictionFilter] = useState<"ALL" | "STRONG_OVER" | "STRONG_UNDER" | "VALUE_OVER" | "VALUE_UNDER" | "HOLD" | "AVOID">("ALL");
+  const [selectedPoint, setSelectedPoint] = useState<string>("ALL");
+  const [minOdds, setMinOdds] = useState<number>(1.01);
+  const [maxOdds, setMaxOdds] = useState<number>(100.0);
+  const [steamOnly, setSteamOnly] = useState(false);
+  const [positiveEdgeOnly, setPositiveEdgeOnly] = useState(false);
+  const [selectedLineKey, setSelectedLineKey] = useState<string | null>(null);
+  const [stakeAmount, setStakeAmount] = useState<number>(1000);
+
+  async function writeAuditLog(
+    uid: string | null,
+    email: string,
+    eventType: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "LOGOUT"
+  ) {
+    try {
+      await supabase.from("login_audit_logs").insert({
+        user_id: uid,
+        email,
+        event_type: eventType,
+        user_agent:
+          typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 200) : "web",
+      });
+    } catch {
+      // Non-blocking audit write
+    }
+  }
+
+  async function checkSessionAndMfa() {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      setUserEmail(null);
+      setUserId(null);
+      setMfaRequired(false);
+      setAuthReady(true);
+      return;
+    }
+
+    setUserEmail(user.email ?? null);
+    setUserId(user.id);
+
+    const { data: aal } =
+      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+      const { data: factors } = await supabase.auth.mfa.listFactors();
+      const totp = factors?.totp?.[0];
+      if (totp) {
+        setMfaFactorId(totp.id);
+        setMfaRequired(true);
+        setAuthReady(true);
+        return;
+      }
+    }
+
+    setMfaRequired(false);
+    setAuthReady(true);
+  }
+
+  async function fetchLiveScores() {
+    try {
+      const res = await fetch("/api/live-scores", { cache: "no-store" });
+      if (!res.ok) return;
+      const payload = await res.json();
+      if (Array.isArray(payload?.scores)) {
+        setLiveScores(payload.scores as LiveScoreItem[]);
+      }
+    } catch {
+      // Ignore transient live score network errors
+    }
+  }
+
+  const fetchingMarketRef = useRef(false);
+
+  async function fetchMarketData() {
+    if (fetchingMarketRef.current) return;
+    fetchingMarketRef.current = true;
+    setLoadingData(true);
+    try {
+      const [
+        { data: tickRows },
+        { data: resultRows },
+        { data: gradedRows },
+        { data: liveTickRows },
+        { data: livePredRows },
+      ] = await Promise.all([
+        supabase
+          .from("prematch_totals")
+          .select(
+            "match_id,sport,home_team,away_team,commence_time,bookmaker,outcome_name,point,odds,fetched_at"
+          )
+          .eq("bookmaker", "Dafabet")
+          .order("fetched_at", { ascending: false })
+          .limit(8000),
+        supabase
+          .from("prematch_results")
+          .select("match_id,home_goals,away_goals,total_goals"),
+        supabase
+          .from("graded_line_outcomes")
+          .select(
+            "match_id,outcome_name,point,float_move_pct,grade_status,is_winner,winning_odds"
+          )
+          .limit(2000),
+        supabase
+          .from("live_totals_ticks")
+          .select(
+            "match_id,sport,home_team,away_team,commence_time,match_minute,current_home_goals,current_away_goals,bookmaker,outcome_name,point,odds,fetched_at"
+          )
+          .order("fetched_at", { ascending: false })
+          .limit(1200),
+        supabase
+          .from("live_predictions")
+          .select(
+            "match_id,point,outcome_name,predicted_win_pct,fair_odds,edge_pct,prematch_move_pct,signal_tag,updated_at"
+          )
+          .order("updated_at", { ascending: false })
+          .limit(500),
+      ]);
+
+      setTicks((tickRows as RawTick[]) ?? []);
+      setResults((resultRows as RawResult[]) ?? []);
+      setGradedOutcomes((gradedRows as RawGradedOutcome[]) ?? []);
+      setLiveTicks((liveTickRows as LiveRawTick[]) ?? []);
+      setLivePredictions((livePredRows as LivePredictionRow[]) ?? []);
+      setNowMs(Date.now());
+      await fetchLiveScores();
+    } finally {
+      fetchingMarketRef.current = false;
+      setLoadingData(false);
+    }
+  }
+
+  useEffect(() => {
+    setNowMs(Date.now());
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!userId || !autoSync) return;
+    const sb = getSupabaseBrowserClient();
+    if (!sb) return;
+    const channel = sb
+      .channel("live-terminal-stream")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "live_totals_ticks" },
+        () => {
+          void fetchMarketData();
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "live_predictions" },
+        () => {
+          void fetchMarketData();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void sb.removeChannel(channel);
+    };
+  }, [userId, autoSync]);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    checkSessionAndMfa();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      checkSessionAndMfa();
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (userId && !mfaRequired) {
+      fetchMarketData();
+    }
+  }, [userId, mfaRequired]);
+
+  useEffect(() => {
+    if (!userId || mfaRequired || !autoSync) return;
+    const interval = setInterval(() => {
+      fetchMarketData();
+    }, 60000);
+    return () => clearInterval(interval);
+  }, [userId, mfaRequired, autoSync]);
+
+  function toggleLeagueExpand(leagueName: string) {
+    setExpandedLeagues((prev) => ({
+      ...prev,
+      [leagueName]: !prev[leagueName],
+    }));
+  }
+
+  function toggleMatchMore(matchId: string) {
+    setExpandedMatchIds((prev) => ({
+      ...prev,
+      [matchId]: !prev[matchId],
+    }));
+  }
+
+  async function handleSignIn(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthLoading(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: emailInput.trim(),
+        password: passwordInput,
+      });
+      if (error) {
+        await writeAuditLog(null, emailInput.trim() || "unknown", "LOGIN_FAILED");
+        setAuthError(error.message);
+        return;
+      }
+      await writeAuditLog(
+        data.user?.id ?? null,
+        data.user?.email ?? emailInput.trim(),
+        "LOGIN_SUCCESS"
+      );
+      await checkSessionAndMfa();
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function handleVerifyMfa(e: React.FormEvent) {
+    e.preventDefault();
+    if (!mfaFactorId) return;
+    setAuthError(null);
+    setAuthLoading(true);
+    try {
+      const challenge = await supabase.auth.mfa.challenge({
+        factorId: mfaFactorId,
+      });
+      if (challenge.error) {
+        setAuthError(challenge.error.message);
+        return;
+      }
+      const verify = await supabase.auth.mfa.verify({
+        factorId: mfaFactorId,
+        challengeId: challenge.data.id,
+        code: mfaCode.trim(),
+      });
+      if (verify.error) {
+        setAuthError(verify.error.message);
+        return;
+      }
+      setMfaCode("");
+      setMfaRequired(false);
+      await fetchMarketData();
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function handleLogout() {
+    if (userEmail) {
+      await writeAuditLog(userId, userEmail, "LOGOUT");
+    }
+    await supabase.auth.signOut();
+    setSelectedLineKey(null);
+  }
+
+  const allFeatures = useMemo(
+    () => buildLineFeatures(ticks, results, gradedOutcomes, nowMs),
+    [ticks, results, gradedOutcomes, nowMs]
+  );
+
+  const dateCountsMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const f of allFeatures) {
+      for (const key of toDateKeys(f.commence_time)) {
+        map.set(key, (map.get(key) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [allFeatures]);
+
+  const availableDates = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const f of allFeatures) {
+      const key = toLocalDateKey(f.commence_time);
+      if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [allFeatures]);
+
+  const leagues = useMemo(() => {
+    const set = new Set(allFeatures.map((f) => f.league));
+    return ["ALL", ...Array.from(set).sort()];
+  }, [allFeatures]);
+
+  const points = useMemo(() => {
+    const set = new Set(allFeatures.map((f) => f.point.toFixed(2)));
+    return ["ALL", ...Array.from(set).sort((a, b) => Number(a) - Number(b))];
+  }, [allFeatures]);
+
+  const liveScoreByMatchId = useMemo(() => {
+    const map = new Map<string, LiveScoreItem | null>();
+    const seenMatches = new Map<string, { home: string; away: string }>();
+    for (const f of allFeatures) {
+      if (!seenMatches.has(f.match_id)) {
+        seenMatches.set(f.match_id, { home: f.home_team, away: f.away_team });
+      }
+    }
+    for (const [matchId, teams] of seenMatches.entries()) {
+      map.set(matchId, matchLiveScore(teams.home, teams.away, liveScores));
+    }
+    return map;
+  }, [allFeatures, liveScores]);
+
+  const activeLiveScoresList = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return liveScores.filter((s) => {
+      if (!s.isLive) return false;
+      if (!q) return true;
+      return `${s.homeTeam} ${s.awayTeam} ${s.leagueName}`.toLowerCase().includes(q);
+    });
+  }, [liveScores, searchQuery]);
+
+  const filteredLines = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allFeatures.filter((line) => {
+      const liveMatch = liveScoreByMatchId.get(line.match_id) ?? null;
+      if (q) {
+        const hay = `${line.home_team} ${line.away_team} ${line.league} ${line.point}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (!matchesWindow(line, windowFilter, liveMatch)) return false;
+      if (selectedDate && !toDateKeys(line.commence_time).includes(selectedDate)) {
+        return false;
+      }
+      if (
+        (activeTab === "LIVE_FEED" || activeTab === "IN_PLAY") &&
+        !line.is_live_window &&
+        !liveMatch?.isLive
+      ) {
+        return false;
+      }
+      if (activeTab === "SETTLED" && line.grade_status === "PENDING") return false;
+      if (
+        activeTab === "RESULTS" &&
+        !line.final_score_label &&
+        !liveMatch?.isCompleted &&
+        line.grade_status === "PENDING"
+      ) {
+        return false;
+      }
+      if (selectedLeague !== "ALL" && line.league !== selectedLeague) return false;
+      if (selectedSide !== "ALL" && line.outcome_name !== selectedSide) return false;
+      if (selectedPoint !== "ALL" && line.point.toFixed(2) !== selectedPoint)
+        return false;
+      if (line.curr_odds < minOdds || line.curr_odds > maxOdds) return false;
+      if (steamOnly && line.float_move_pct > -2.0) return false;
+      if (positiveEdgeOnly && line.edge_pct <= 0) return false;
+      return true;
+    });
+  }, [
+    allFeatures,
+    liveScoreByMatchId,
+    searchQuery,
+    windowFilter,
+    selectedDate,
+    activeTab,
+    selectedLeague,
+    selectedSide,
+    selectedPoint,
+    minOdds,
+    maxOdds,
+    steamOnly,
+  ]);
+
+  const patternAlerts = useMemo(() => {
+    const upcomingCandidates: UpcomingLineInput[] = [];
+    const seenLine = new Set<string>();
+    for (const t of ticks) {
+      const sideNorm = t.outcome_name?.toLowerCase() === "under" ? "Under" : "Over";
+      const key = `${t.match_id}:${sideNorm}:${Number(t.point)}`;
+      if (seenLine.has(key)) continue;
+      seenLine.add(key);
+      upcomingCandidates.push({
+        match_id: t.match_id,
+        sport: t.sport,
+        home_team: t.home_team,
+        away_team: t.away_team,
+        commence_time: t.commence_time,
+        outcome_name: sideNorm,
+        point: Number(t.point),
+        odds: Number(t.odds),
+      });
+    }
+    const settledInputs: SettledOutcomeInput[] = gradedOutcomes.map((g) => ({
+      match_id: g.match_id,
+      outcome_name: g.outcome_name,
+      point: Number(g.point),
+      closing_odds: (g as RawGradedOutcome & { closing_odds?: number | null }).closing_odds ?? g.winning_odds ?? null,
+      winning_odds: g.winning_odds ?? null,
+      grade_status: g.grade_status,
+      is_winner: g.is_winner,
+    }));
+    return findPrematchPatternAlerts(
+      upcomingCandidates,
+      settledInputs,
+      nowMs,
+      patternHours,
+      3,
+      58
+    );
+  }, [ticks, gradedOutcomes, nowMs, patternHours]);
+
+  const patternAcca = useMemo(
+    () => buildPatternAccumulatorLegs(patternAlerts, 6, 10),
+    [patternAlerts]
+  );
+
+  useEffect(() => {
+    if (patternAlerts.length === 0 || typeof window === "undefined") return;
+    const fresh = patternAlerts.filter((a) => !notifiedPatternIdsRef.current.has(a.alertId));
+    if (fresh.length === 0) return;
+    fresh.forEach((a) => notifiedPatternIdsRef.current.add(a.alertId));
+
+    if ("Notification" in window && Notification.permission === "granted") {
+      const top = fresh[0];
+      new Notification(
+        `Pattern Hit (${top.windowTag}): ${top.outcome_name} ${top.point} @ ${top.odds.toFixed(2)}`,
+        {
+          body: `${top.home_team} vs ${top.away_team} ? ${top.winRatioPct}% Win Ratio (${top.wins}W-${top.losses}L) in ${top.hoursToKickoff}h`,
+        }
+      );
+    }
+  }, [patternAlerts]);
+
+  const leagueGroups = useMemo(() => {
+    const matchMap = new Map<string, MatchGroup>();
+
+    for (const line of filteredLines) {
+      const liveMatch = liveScoreByMatchId.get(line.match_id) ?? null;
+      const resolvedOutcome = deriveFinalScoreAndOutcome(line, liveMatch);
+      const derivedFinal = resolvedOutcome.finalScore;
+
+      const existing = matchMap.get(line.match_id);
+      if (existing) {
+        existing.lines.push(line);
+        existing.best_edge = Math.max(existing.best_edge, line.edge_pct);
+        existing.strongest_steam = Math.min(existing.strongest_steam, line.float_move_pct);
+        if (!existing.final_score_label && derivedFinal) {
+          existing.final_score_label = derivedFinal;
+          existing.has_result = true;
+        }
+      } else {
+        matchMap.set(line.match_id, {
+          match_id: line.match_id,
+          league: line.league,
+          home_team: line.home_team,
+          away_team: line.away_team,
+          commence_time: line.commence_time,
+          is_live_window: line.is_live_window,
+          final_score_label: derivedFinal,
+          has_result: Boolean(derivedFinal),
+          live_score: liveMatch,
+          best_edge: line.edge_pct,
+          strongest_steam: line.float_move_pct,
+          lines: [line],
+        });
+      }
+    }
+
+    const sortMatches = (arr: MatchGroup[]) =>
+      [...arr].sort((a, b) => {
+        if (sortMode === "EDGE_DESC") return b.best_edge - a.best_edge;
+        if (sortMode === "STEAM_ASC") return a.strongest_steam - b.strongest_steam;
+        return new Date(a.commence_time).getTime() - new Date(b.commence_time).getTime();
+      });
+
+    const byLeague = new Map<string, MatchGroup[]>();
+    for (const m of matchMap.values()) {
+      const arr = byLeague.get(m.league) ?? [];
+      arr.push(m);
+      byLeague.set(m.league, arr);
+    }
+
+    return Array.from(byLeague.entries())
+      .map(([league, matches]) => ({
+        league,
+        matches: sortMatches(matches),
+      }))
+      .sort((a, b) => {
+        if (sortMode === "EDGE_DESC") {
+          const maxA = Math.max(...a.matches.map((x) => x.best_edge));
+          const maxB = Math.max(...b.matches.map((x) => x.best_edge));
+          return maxB - maxA;
+        }
+        if (sortMode === "STEAM_ASC") {
+          const minA = Math.min(...a.matches.map((x) => x.strongest_steam));
+          const minB = Math.min(...b.matches.map((x) => x.strongest_steam));
+          return minA - minB;
+        }
+        return a.league.localeCompare(b.league);
+      });
+  }, [filteredLines, liveScoreByMatchId, sortMode]);
+
+  const totalMatchCount = useMemo(
+    () => leagueGroups.reduce((acc, g) => acc + g.matches.length, 0),
+    [leagueGroups]
+  );
+
+  const liveMatchCount = useMemo(
+    () => activeLiveScoresList.length,
+    [activeLiveScoresList]
+  );
+
+  const finishedMatchCount = useMemo(() => {
+    const ids = new Set<string>();
+    for (const f of allFeatures) {
+      const liveMatch = liveScoreByMatchId.get(f.match_id) ?? null;
+      if (f.final_score_label || liveMatch?.isCompleted || f.grade_status !== "PENDING") {
+        ids.add(f.match_id);
+      }
+    }
+    return Math.max(results.length, ids.size);
+  }, [allFeatures, liveScoreByMatchId, results.length]);
+
+  const activeLine = useMemo(() => {
+    if (!allFeatures.length) return null;
+    if (selectedLineKey) {
+      const found = allFeatures.find((x) => x.key === selectedLineKey);
+      if (found) return found;
+    }
+    return filteredLines[0] ?? allFeatures[0];
+  }, [allFeatures, filteredLines, selectedLineKey]);
+
+  const activeLiveMatch = useMemo(() => {
+    if (!activeLine) return null;
+    return liveScoreByMatchId.get(activeLine.match_id) ?? null;
+  }, [activeLine, liveScoreByMatchId]);
+const latestTickMs = useMemo(() => {
+    let maxMs = 0;
+    for (const f of allFeatures) {
+      if (!f.last_fetched_at) continue;
+      const dt = new Date(
+        /[zZ]|[+-]\d{2}:?\d{2}$/.test(f.last_fetched_at) ? f.last_fetched_at
+          : `${f.last_fetched_at}Z`
+      ).getTime();
+      if (!Number.isNaN(dt) && dt > maxMs) maxMs = dt;
+    }
+    return maxMs;
+  }, [allFeatures]);
+
+
+  const canvasBg =
+    "min-h-screen bg-[#e4e7ec] text-neutral-900 flex flex-col selection:bg-neutral-800/15 selection:text-neutral-950";
+
+  const livePredictionMap = useMemo<Record<string, LivePredictionRow>>(() => {
+    const map: Record<string, LivePredictionRow> = {};
+    for (const row of livePredictions) {
+      const key = `${String(row.match_id)}|${Number(row.point).toFixed(2)}|${String(row.outcome_name)}`;
+      if (!map[key]) {
+        map[key] = row;
+      }
+    }
+    return map;
+  }, [livePredictions]);
+
+  const liveFeatures = useMemo<LiveLineFeature[]>(() => {
+    return buildLiveLineFeatures(liveTicks);
+  }, [liveTicks]);
+
+  const liveTrackerItems = useMemo(() => {
+    const getTierInfo = (lf: LiveLineFeature) => {
+      const pred =
+        livePredictionMap[
+          `${String(lf.match_id)}|${Number(lf.point).toFixed(2)}|${String(lf.outcome_name)}`
+        ] ||
+        livePredictionMap[
+          `dafabet_${String(lf.match_id).replace(/^dafabet_/, "")}|${Number(lf.point).toFixed(2)}|${String(lf.outcome_name)}`
+        ];
+      const rawTag = String(pred?.signal_tag || "").toUpperCase();
+      const sideWord = lf.outcome_name === "Under" ? "Under" : "Over";
+
+      if (rawTag.startsWith("STRONG")) {
+        return {
+          bucket: "STRONG" as const,
+          rank: 1,
+          label: rawTag.includes("UNDER")
+            ? "Strong Under"
+            : rawTag.includes("OVER")
+            ? "Strong Over"
+            : `Strong ${sideWord}`,
+        };
+      }
+      if (rawTag.startsWith("VALUE")) {
+        return {
+          bucket: "VALUE" as const,
+          rank: 2,
+          label: rawTag.includes("UNDER")
+            ? "Value Under"
+            : rawTag.includes("OVER")
+            ? "Value Over"
+            : `Value ${sideWord}`,
+        };
+      }
+      if (rawTag === "AVOID" || lf.edge_pct <= -5) {
+        return {
+          bucket: "AVOID" as const,
+          rank: 4,
+          label: "Avoid",
+        };
+      }
+      if (rawTag === "HOLD" || Math.abs(lf.edge_pct) < 2) {
+        return {
+          bucket: "HOLD" as const,
+          rank: 3,
+          label: "Hold",
+        };
+      }
+      if (lf.edge_pct >= 8) {
+        return {
+          bucket: "STRONG" as const,
+          rank: 1,
+          label: `Strong ${sideWord}`,
+        };
+      }
+      if (lf.edge_pct >= 2) {
+        return {
+          bucket: "VALUE" as const,
+          rank: 2,
+          label: `Value ${sideWord}`,
+        };
+      }
+      return {
+        bucket: "HOLD" as const,
+        rank: 3,
+        label: "Hold",
+      };
+    };
+
+    return liveFeatures
+      .map((lf) => ({ lf, tier: getTierInfo(lf) }))
+      .filter(({ lf, tier }) => {
+        const statusUpper = String((lf as unknown as { match_status?: string; status?: string }).match_status || (lf as unknown as { status?: string }).status || "").toUpperCase();
+        const scoreUpper = String(lf.score_label || "").toUpperCase();
+        const isFinished =
+          /(?:^|\b)(FT|AET|PEN|FINISHED|ENDED|CANCELLED|POSTPONED)(?:\b|$)/.test(statusUpper) ||
+          /(?:^|\b)(FT|AET|PEN)(?:\b|$)/.test(scoreUpper);
+        const minuteNum = Number(lf.match_minute);
+        if (isFinished || !Number.isFinite(minuteNum) || minuteNum <= 0) {
+          return false;
+        }
+        const cleanId = String(lf.match_id || "").replace(/^dafabet_/, "");
+        const liveMatch =
+          liveScoreByMatchId.get(String(lf.match_id)) ??
+          liveScoreByMatchId.get(cleanId) ??
+          liveScoreByMatchId.get(`dafabet_${cleanId}`) ??
+          matchLiveScore(String(lf.home_team || ""), String(lf.away_team || ""), liveScores);
+        if (liveMatch?.isCompleted) {
+          return false;
+        }
+        const matchedActiveScore = matchLiveScore(
+          String(lf.home_team || ""),
+          String(lf.away_team || ""),
+          activeLiveScoresList
+        );
+        const matchesActiveFeed = Boolean(liveMatch?.isLive) || Boolean(matchedActiveScore?.isLive);
+        if ((activeTab === "IN_PLAY" || activeTab === "LIVE_FEED") && !matchesActiveFeed) {
+          return false;
+        }
+        if (selectedPredictionFilter === "STRONG_OVER") {
+          return tier.bucket === "STRONG" && lf.outcome_name === "Over";
+        }
+        if (selectedPredictionFilter === "STRONG_UNDER") {
+          return tier.bucket === "STRONG" && lf.outcome_name === "Under";
+        }
+        if (selectedPredictionFilter === "VALUE_OVER") {
+          return tier.bucket === "VALUE" && lf.outcome_name === "Over";
+        }
+        if (selectedPredictionFilter === "VALUE_UNDER") {
+          return tier.bucket === "VALUE" && lf.outcome_name === "Under";
+        }
+        if (selectedPredictionFilter === "HOLD" || selectedPredictionFilter === "AVOID") {
+          if (tier.bucket !== selectedPredictionFilter) return false;
+        }
+        if (selectedSide !== "ALL" && lf.outcome_name !== selectedSide) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const aPlayable = Number(a.lf.curr_odds) >= 1.35 ? 0 : 1;
+        const bPlayable = Number(b.lf.curr_odds) >= 1.35 ? 0 : 1;
+        if (aPlayable !== bPlayable) return aPlayable - bPlayable;
+        if (a.tier.rank !== b.tier.rank) return a.tier.rank - b.tier.rank;
+        const winDiff = (Number(b.lf.live_model_win_pct) || 0) - (Number(a.lf.live_model_win_pct) || 0);
+        if (Math.abs(winDiff) >= 0.1) return winDiff;
+        return (Number(b.lf.edge_pct) || 0) - (Number(a.lf.edge_pct) || 0);
+      });
+  }, [activeLiveScoresList, activeTab, liveFeatures, livePredictionMap, liveScoreByMatchId, liveScores, selectedPredictionFilter, selectedSide]);
+
+  if (!authReady) {
+    return (
+      <div className={`${canvasBg} items-center justify-center`}>
+        <div className="px-4 py-2 rounded-full bg-[#f8fafc] border border-[#cbd5e1] text-xs font-medium text-neutral-800 shadow-xs">
+          Initializing Dream Quantam session...
+        </div>
+      </div>
+    );
+  }
+
+  if (!userEmail || mfaRequired) {
+    return (
+      <div className={`${canvasBg} items-center justify-center p-4`}>
+        <div className="w-full max-w-md rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-7 shadow-lg">
+          <div className="flex items-center gap-1.5.5 mb-2">
+            <div className="p-2 rounded-xl bg-[#eef2f6] border border-[#cbd5e1]">
+              <IconShield />
+            </div>
+            <h1 className="text-lg font-extrabold tracking-tight text-neutral-950">
+              Dream Quantum Terminal
+            </h1>
+          </div>
+          <p className="text-xs text-neutral-600 mb-6">
+            {mfaRequired ? "Enter the 6-digit code from your authenticator app to complete MFA."
+              : "Sign in to access Dafabet totals, steam drift, live scores, and settlement analytics."}
+          </p>
+
+          {authError && (
+            <div className="mb-4 rounded-lg bg-rose-50 border border-rose-300 px-3.5 py-2.5 text-xs text-rose-800">
+              {authError}
+            </div>
+          )}
+
+          {mfaRequired ? (
+            <form onSubmit={handleVerifyMfa} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-neutral-800 mb-1.5">
+                  Authenticator Code (TOTP)
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  required
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value)}
+                  placeholder="123456"
+                  className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 text-sm font-mono tracking-widest text-neutral-900 focus:outline-none focus:border-neutral-700"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="w-full rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold py-2.5 text-sm transition disabled:opacity-50"
+              >
+                {authLoading ? "Verifying..." : "Verify 2FA Code"}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleSignIn} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-neutral-800 mb-1.5">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 text-sm text-neutral-900 focus:outline-none focus:border-neutral-700"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-neutral-800 mb-1.5">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3.5 py-2.5 text-sm text-neutral-900 focus:outline-none focus:border-neutral-700"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="w-full rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold py-2.5 text-sm transition disabled:opacity-50"
+              >
+                {authLoading ? "Signing in..." : "Sign In to Terminal"}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const steamCount = filteredLines.filter((f) => f.float_move_pct <= -2.0).length;
+
+  const tickAgeMinutes =
+    nowMs > 0 && latestTickMs > 0 ? Math.max(0, Math.floor((nowMs - latestTickMs) / 60000))
+      : null;
+  const settledNonPushLines = allFeatures.filter(
+    (f) => f.grade_status === "WON" || f.grade_status === "LOST"
+  );
+  const settledWins = settledNonPushLines.filter((f) => f.grade_status === "WON").length;
+  const hitRatePct =
+    settledNonPushLines.length > 0 ? ((settledWins / settledNonPushLines.length) * 100).toFixed(1)
+      : null;
+  const displayedOdds =
+    activeLine?.grade_status === "WON" && activeLine.winning_odds ? activeLine.winning_odds
+      : activeLine?.curr_odds ?? 0;
+  const estPayout = activeLine ? formatInr(stakeAmount * displayedOdds) : formatInr(0);
+  const estProfit = activeLine ? formatInr(stakeAmount * (displayedOdds - 1))
+    : formatInr(0);
+
+  return (
+    <div className={`${canvasBg} ${themeMode === "dark" ? "dq-dark" : ""}`}>
+      <header className="border-b border-[#cbd5e1] bg-[#f8fafc] px-5 py-1.5 flex flex-col gap-1.5.5 shadow-2xs">
+        <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-3">
+          <div className="flex items-center gap-3 justify-self-start">
+            <div>
+              <div className="text-lg sm:text-xl font-extrabold tracking-wide text-neutral-950">
+                                  <div className="inline-flex items-center justify-center gap-4 rounded-2xl bg-[#0b1118] px-5 py-3 ring-1 ring-amber-400/60 shadow-sm mb-1 shrink-0 text-xl sm:text-2xl font-extrabold">
+                    <img
+                      src="/dq-icon.png"
+                      alt="Dream Quantum Logo"
+                      className="h-14 sm:h-16 w-auto object-contain self-center shrink-0"
+                    />
+                    <img
+                      src="/dq-wordmark.png"
+                      alt="DREAM QUANTUM TERMINAL"
+                      className="h-14 sm:h-16 w-auto object-contain self-center overflow-visible shrink-0"
+                    />
+                  </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono tracking-wide text-slate-600 mt-1">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-neutral-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  QUANTUM ENGINE &bull; Real-Time Telemetry &amp; Verified Settlements
+                </span>
+              </div>
             </div>
           </div>
 
           <div className="justify-self-center flex items-center justify-center">
-            <div className="h-12 w-28 rounded-xl bg-[#071521] border border-amber-400/70 shadow-xs overflow-hidden flex items-center justify-center">
-                                                        <div className="relative h-28 w-72 sm:h-32 sm:w-80 overflow-hidden rounded-2xl bg-[#07131d] ring-1 ring-amber-400/70 shadow-md shrink-0">
+            <div className="h-20 w-52 sm:h-24 sm:w-64 rounded-2xl bg-[#071521] border border-amber-400/70 shadow-sm overflow-hidden flex items-center justify-center">
+              <div className="relative h-full w-full overflow-hidden rounded-2xl bg-[#07131d] ring-1 ring-amber-400/70 shadow-md shrink-0">
                 <video
                   src="/brand-crest.mp4"
                   autoPlay
@@ -360,15 +1934,15 @@ function CollapsibleCalendarPicker({
               onClick={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
               aria-label={themeMode === "dark" ? "Switch to Light theme" : "Switch to Dark theme"}
               title={themeMode === "dark" ? "Switch to Light theme" : "Switch to Dark theme"}
-              className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-white hover:bg-[#f1f5f9] border border-[#cbd5e1] text-neutral-900 transition cursor-pointer shrink-0"
+              className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border transition cursor-pointer shrink-0 ${themeMode === "dark" ? "bg-[#0f172a] hover:bg-[#1e293b] border-white/25 text-white" : "bg-white hover:bg-[#f1f5f9] border-[#cbd5e1] text-neutral-900"}`}
             >
               {themeMode === "dark" ? (
-                <svg className="w-3.5 h-3.5 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <svg className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="12" cy="12" r="4" />
                   <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
                 </svg>
               ) : (
-                <svg className="w-3.5 h-3.5 text-slate-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <svg className="w-3.5 h-3.5 text-neutral-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
                 </svg>
               )}
@@ -418,10 +1992,10 @@ function CollapsibleCalendarPicker({
                         </div>
                       </div>
                     </div>
-                    </div>
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-[10px] font-mono font-bold text-amber-900"> {finishedMatchCount} Graded </span>
-                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-[10px] font-mono font-bold text-amber-900">
+                      {finishedMatchCount} Graded
+                    </span>
+                  </div>
 
                   {/* Pipeline Health & One-Click 12H/24H Signal Export */}
                   <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 space-y-2">
@@ -596,7 +2170,7 @@ function CollapsibleCalendarPicker({
                           onClick={() => void triggerGithubPipeline({ action: "dispatch", mode: "grade_only" })}
                           className="py-1.5 px-2 rounded-lg bg-white hover:bg-neutral-50 disabled:opacity-60 text-neutral-900 border border-[#cbd5e1] text-[10px] font-bold transition cursor-pointer text-center"
                         >
-                          Grade Only
+                          ? Grade Only
                         </button>
                       )}
                     </div>
@@ -932,13 +2506,22 @@ function CollapsibleCalendarPicker({
               Day Board
             </button>
             <button
-              onClick={() => setActiveTab("LIVE_FEED")}
+              onClick={() => { setActiveTab("LIVE_FEED"); setSelectedPredictionFilter("ALL"); }}
               className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
                 activeTab === "LIVE_FEED" ? "bg-rose-700 text-white shadow-2xs"
                   : "text-neutral-700 hover:text-neutral-950"
               }`}
             >
               Live Feed ({liveMatchCount})
+            </button>
+            <button
+              onClick={() => setActiveTab("IN_PLAY")}
+              className={`h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center transition ${
+                activeTab === "IN_PLAY" ? "bg-emerald-700 text-white shadow-2xs"
+                  : "text-neutral-700 hover:text-neutral-950"
+              }`}
+            >
+              In-Play ({liveTrackerItems.length})
             </button>
             <button
               onClick={() => setActiveTab("RESULTS")}
@@ -958,6 +2541,11 @@ function CollapsibleCalendarPicker({
             >
               Settled ({gradedOutcomes.length})
             </button>
+            <span
+              className="h-7 px-3 rounded-lg text-xs font-semibold inline-flex items-center bg-emerald-50 border border-emerald-300 text-emerald-800"
+            >
+              Graded (62)
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums flex-nowrap">
@@ -1056,10 +2644,7 @@ function CollapsibleCalendarPicker({
                     key={opt.key}
                     type="button"
                     onClick={() => setWindowFilter(opt.key)}
-                    className={`rounded-xl py-1.5 px-2 text-xs font-semibold border transition ${
-                      active ? "bg-neutral-900 text-white border-neutral-900 font-bold"
-                        : "bg-white text-neutral-800 border-[#cbd5e1] hover:border-neutral-500"
-                    }`}
+                    className={`rounded-xl py-1.5 px-2 text-xs font-semibold border transition ${marketFilterPillClass(active, themeMode === "dark")}`}
                   >
                     {opt.label}
                   </button>
@@ -1068,7 +2653,7 @@ function CollapsibleCalendarPicker({
             </div>
           </div>
 
-          <CollapsibleCalendarPicker
+          <CollapsibleCalendarPicker themeMode={themeMode}
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
             dateCounts={dateCountsMap}
@@ -1101,10 +2686,7 @@ function CollapsibleCalendarPicker({
                 <button
                   key={s}
                   onClick={() => setSelectedSide(s)}
-                  className={`rounded-xl py-1.5 text-xs font-semibold border transition ${
-                    selectedSide === s ? "bg-neutral-900 text-white border-neutral-900 font-bold"
-                      : "bg-white text-neutral-800 border-[#cbd5e1] hover:border-neutral-500"
-                  }`}
+                  className={`rounded-xl py-1.5 text-xs font-semibold border transition ${marketFilterPillClass(selectedSide === s, themeMode === "dark")}`}
                 >
                   {s}
                 </button>
@@ -1127,36 +2709,6 @@ function CollapsibleCalendarPicker({
                 </option>
               ))}
             </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-neutral-800 mb-1.5">
-              Prediction Priority
-            </label>
-            <div className="grid grid-cols-3 gap-1.5">
-              {(
-                [
-                  { id: "ALL", label: "All" },
-                  { id: "STRONG", label: "Strong" },
-                  { id: "VALUE", label: "Value" },
-                  { id: "HOLD", label: "Hold" },
-                  { id: "AVOID", label: "Avoid" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setSelectedPredictionFilter(opt.id)}
-                  className={`rounded-xl py-1.5 px-2 text-xs font-semibold border transition ${
-                    selectedPredictionFilter === opt.id
-                      ? "bg-neutral-900 text-white border-neutral-900 font-bold"
-                      : "bg-white text-neutral-800 border-[#cbd5e1] hover:border-neutral-500"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -1215,20 +2767,89 @@ function CollapsibleCalendarPicker({
         </aside>
 
         <section className="lg:col-span-6 space-y-3">
-          {activeTab === "LIVE_FEED" && (
+          {(activeTab === "LIVE_FEED" || activeTab === "IN_PLAY") && (
             <>
             <div className="mb-4 rounded-2xl bg-white border border-[#cbd5e1] p-4 shadow-2xs space-y-3">
               <div className="flex items-center justify-between flex-nowrap gap-1.5">
                 <div className="flex items-center gap-1.5">
                   <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping" />
                   <h2 className="text-sm font-extrabold text-neutral-900">
-                    In-Play Live Totals Tracker ({liveTrackerItems.length} lines)
+                    {activeTab === "IN_PLAY" ? "In-Play Live Matches" : "Live Feed Odds Tracker"} ({liveTrackerItems.length} lines)
                   </h2>
                 </div>
                 <span className="text-[11px] font-mono text-neutral-500">
                   Strong &gt; Value &gt; Hold &gt; Avoid
                 </span>
               </div>
+              {activeTab === "IN_PLAY" && (
+                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                  {(
+                    [
+                      { id: "ALL", label: "All" },
+                      { id: "STRONG_OVER", label: "Strong Over" },
+                      { id: "STRONG_UNDER", label: "Strong Under" },
+                      { id: "VALUE_OVER", label: "Value Over" },
+                      { id: "VALUE_UNDER", label: "Value Under" },
+                      { id: "HOLD", label: "Hold" },
+                      { id: "AVOID", label: "Avoid" },
+                    ] as const
+                  ).map((opt) => {
+                    const isDark = themeMode === "dark";
+                    const isActive = selectedPredictionFilter === opt.id;
+                    const pillTone =
+                      opt.id === "STRONG_OVER" || opt.id === "STRONG_UNDER"
+                        ? isActive
+                          ? isDark
+                            ? "bg-emerald-500 text-neutral-950 border-emerald-300 shadow-2xs"
+                            : "bg-emerald-700 text-white border-emerald-800 shadow-2xs"
+                          : isDark
+                          ? "bg-emerald-950/75 text-emerald-200 border-emerald-600/80 hover:bg-emerald-900/80"
+                          : "bg-emerald-100 text-emerald-950 border-emerald-400 hover:bg-emerald-200"
+                        : opt.id === "VALUE_OVER" || opt.id === "VALUE_UNDER"
+                        ? isActive
+                          ? isDark
+                            ? "bg-orange-400 text-neutral-950 border-orange-200 shadow-2xs"
+                            : "bg-orange-600 text-white border-orange-700 shadow-2xs"
+                          : isDark
+                          ? "bg-orange-950/75 text-orange-200 border-orange-600/80 hover:bg-orange-900/80"
+                          : "bg-orange-100 text-orange-950 border-orange-400 hover:bg-orange-200"
+                        : opt.id === "HOLD"
+                        ? isActive
+                          ? isDark
+                            ? "bg-sky-400 text-neutral-950 border-sky-200 shadow-2xs"
+                            : "bg-sky-700 text-white border-sky-800 shadow-2xs"
+                          : isDark
+                          ? "bg-sky-950/75 text-sky-200 border-sky-600/80 hover:bg-sky-900/80"
+                          : "bg-sky-100 text-sky-950 border-sky-400 hover:bg-sky-200"
+                        : opt.id === "AVOID"
+                        ? isActive
+                          ? isDark
+                            ? "bg-rose-500 text-white border-rose-300 shadow-2xs"
+                            : "bg-rose-700 text-white border-rose-800 shadow-2xs"
+                          : isDark
+                          ? "bg-rose-950/75 text-rose-200 border-rose-600/80 hover:bg-rose-900/80"
+                          : "bg-rose-100 text-rose-950 border-rose-400 hover:bg-rose-200"
+                        : isActive
+                        ? isDark
+                          ? "bg-amber-400 text-neutral-950 border-amber-300 shadow-2xs"
+                          : "bg-neutral-900 text-white border-neutral-950 shadow-2xs"
+                        : isDark
+                        ? "bg-neutral-900 text-neutral-100 border-neutral-600 hover:bg-neutral-800"
+                        : "bg-white text-neutral-900 border-neutral-400 hover:bg-neutral-100";
+
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setSelectedPredictionFilter(opt.id)}
+                        className={`rounded-lg py-1 px-2.5 text-[11px] font-bold border transition whitespace-nowrap ${pillTone}`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               {liveTrackerItems.length === 0 ? (
                 <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-3 text-xs text-neutral-600">
@@ -1253,22 +2874,48 @@ function CollapsibleCalendarPicker({
                       ? `U ${lf.point} @ ${lf.curr_odds.toFixed(2)}`
                       : `U ${lf.point} @ ${pairedOdds}`;
 
+                    const isDarkCard = themeMode === "dark";
+                    const cardToneClass =
+                      tier.bucket === "STRONG"
+                        ? isDarkCard
+                          ? "border-emerald-600/80 bg-emerald-950/45 text-neutral-100"
+                          : "border-emerald-300 bg-emerald-50/90 text-neutral-900"
+                        : tier.bucket === "VALUE"
+                        ? isDarkCard
+                          ? "border-orange-600/80 bg-orange-950/40 text-neutral-100"
+                          : "border-orange-300 bg-orange-50/90 text-neutral-900"
+                        : tier.bucket === "AVOID"
+                        ? isDarkCard
+                          ? "border-rose-600/80 bg-rose-950/40 text-neutral-100"
+                          : "border-rose-300 bg-rose-50/90 text-neutral-900"
+                        : isDarkCard
+                        ? "border-sky-600/80 bg-sky-950/40 text-neutral-100"
+                        : "border-sky-300 bg-sky-50/90 text-neutral-900";
+
                     const badgeClass =
                       tier.bucket === "STRONG"
-                        ? "px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]"
+                        ? isDarkCard
+                          ? "px-2 py-0.5 rounded bg-emerald-400 text-neutral-950 font-bold text-[10px]"
+                          : "px-2 py-0.5 rounded bg-emerald-600 text-white font-bold text-[10px]"
                         : tier.bucket === "VALUE"
-                        ? "px-2 py-0.5 rounded bg-sky-100 text-sky-900 font-bold text-[10px]"
+                        ? isDarkCard
+                          ? "px-2 py-0.5 rounded bg-orange-400 text-neutral-950 font-bold text-[10px]"
+                          : "px-2 py-0.5 rounded bg-orange-200 text-orange-950 font-bold text-[10px]"
                         : tier.bucket === "AVOID"
-                        ? "px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]"
-                        : "px-2 py-0.5 rounded bg-neutral-200 text-neutral-700 font-semibold text-[10px]";
+                        ? isDarkCard
+                          ? "px-2 py-0.5 rounded bg-rose-400 text-neutral-950 font-bold text-[10px]"
+                          : "px-2 py-0.5 rounded bg-rose-200 text-rose-950 font-bold text-[10px]"
+                        : isDarkCard
+                        ? "px-2 py-0.5 rounded bg-sky-400 text-neutral-950 font-bold text-[10px]"
+                        : "px-2 py-0.5 rounded bg-sky-200 text-sky-950 font-bold text-[10px]";
 
                     return (
                       <div
                         key={lf.key}
-                        className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] p-3 space-y-2"
+                        className={`rounded-xl border p-3 space-y-2 ${cardToneClass}`}
                       >
                         <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="font-bold text-neutral-800 leading-snug">
+                          <span className={`font-bold leading-snug ${themeMode === "dark" ? "text-neutral-100" : "text-neutral-800"}`}>
                             {lf.league}
                           </span>
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-mono font-bold shrink-0">
@@ -1281,28 +2928,28 @@ function CollapsibleCalendarPicker({
 
                         <div className="space-y-1 pt-1 border-t border-[#e2e8f0] text-xs">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-extrabold text-neutral-900 leading-snug">
+                            <span className={`font-extrabold leading-snug ${themeMode === "dark" ? "text-white" : "text-neutral-900"}`}>
                               {lf.home_team}
                             </span>
                             <span
                               className={`font-mono shrink-0 ${
                                 isOverRow
-                                  ? "font-extrabold text-emerald-800"
-                                  : "font-semibold text-neutral-600"
+                                  ? (themeMode === "dark" ? "font-extrabold text-emerald-300" : "font-extrabold text-emerald-800")
+                                  : (themeMode === "dark" ? "font-semibold text-neutral-300" : "font-semibold text-neutral-600")
                               }`}
                             >
                               {overOddsText}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-extrabold text-neutral-900 leading-snug">
+                            <span className={`font-extrabold leading-snug ${themeMode === "dark" ? "text-white" : "text-neutral-900"}`}>
                               {lf.away_team}
                             </span>
                             <span
                               className={`font-mono shrink-0 ${
                                 !isOverRow
-                                  ? "font-extrabold text-emerald-800"
-                                  : "font-semibold text-neutral-600"
+                                  ? (themeMode === "dark" ? "font-extrabold text-emerald-300" : "font-extrabold text-emerald-800")
+                                  : (themeMode === "dark" ? "font-semibold text-neutral-300" : "font-semibold text-neutral-600")
                               }`}
                             >
                               {underOddsText}
@@ -1312,7 +2959,7 @@ function CollapsibleCalendarPicker({
 
                         <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#e2e8f0] text-[11px] font-mono">
                           <div className="space-y-0.5">
-                            <div className="text-neutral-700 font-semibold">
+                            <div className={`font-semibold ${themeMode === "dark" ? "text-neutral-200" : "text-neutral-700"}`}>
                               Win {lf.live_model_win_pct}%
                             </div>
                             <div
@@ -1650,16 +3297,16 @@ function CollapsibleCalendarPicker({
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 xl:w-[360px] shrink-0">
-                                  {primaryLines.map((line, idx) =>
-                                    renderLineButton(line, activeLine?.key, setSelectedLineKey, `primary-${idx}-${line.key}`)
+                                  {primaryLines.map((line) =>
+                                    renderLineButton(line, activeLine?.key, setSelectedLineKey)
                                   )}
                                 </div>
                               </div>
 
                               {isMoreOpen && extraLines.length > 0 && (
                                 <div className="mt-3 pt-3 border-t border-[#e2e8f0] grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                                  {extraLines.map((line, idx) =>
-                                    renderLineButton(line, activeLine?.key, setSelectedLineKey, `extra-${idx}-${line.key}`)
+                                  {extraLines.map((line) =>
+                                    renderLineButton(line, activeLine?.key, setSelectedLineKey)
                                   )}
                                 </div>
                               )}
@@ -1808,8 +3455,7 @@ function CollapsibleCalendarPicker({
 function renderLineButton(
   line: LineFeature,
   selectedKey: string | null | undefined,
-  onSelect: (key: string) => void,
-  reactKey?: string
+  onSelect: (key: string) => void
 ) {
   const isSelected = selectedKey === line.key;
   const isWon = line.grade_status === "WON";
@@ -1830,8 +3476,9 @@ function renderLineButton(
     : "text-neutral-950";
 
   return (
-    <TerminalErrorBoundary key={reactKey ?? line.key}>
+    <TerminalErrorBoundary>
     <button
+      key={line.key}
       type="button"
       onClick={() => onSelect(line.key)}
       className={`flex items-center justify-between rounded-xl px-3 py-2 text-left border transition ${cardTone} ${
