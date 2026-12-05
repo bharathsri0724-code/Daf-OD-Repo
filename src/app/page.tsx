@@ -1078,6 +1078,7 @@ export default function SportsbookTerminalPage() {
   const [selectedLeague, setSelectedLeague] = useState("ALL");
   const [isLiveFeedCollapsed, setIsLiveFeedCollapsed] = useState(false);
   const [isInPlayCollapsed, setIsInPlayCollapsed] = useState(false);
+  const [expandedLiveGroups, setExpandedLiveGroups] = useState<Record<string, boolean>>({});
   const [selectedSide, setSelectedSide] = useState<"ALL" | "Over" | "Under">("ALL");
 type SportFilter =
   | "ALL"
@@ -3184,6 +3185,9 @@ const latestTickMs = useMemo(() => {
                           setIsInPlayCollapsed(false);
                         } else {
                           setIsLiveFeedCollapsed(false);
+                        }
+                        if (sp.id !== "ALL") {
+                          setExpandedLiveGroups((prev) => ({ ...prev, [sp.id]: true }));
                         }
                       }}
                       className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border transition whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
