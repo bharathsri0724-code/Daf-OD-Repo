@@ -499,7 +499,8 @@ function LineAnatomyBar({ line }: { line: LineFeature }) {
 function OddsSparkline({ values }: { values: number[] }) {
   if (!values || values.length < 2) {
     return (
-      <div className="text-[11px] text-neutral-500">
+      {activeTab !== "LIVE_FEED" && activeTab !== "IN_PLAY" && (
+<div className="text-[11px] text-neutral-500">
         Single snapshot captured — more ticks plot drift curve.
       </div>
 )}
