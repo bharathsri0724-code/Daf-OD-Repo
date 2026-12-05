@@ -1288,6 +1288,7 @@ const SPORT_MARKETS: Record<SportFilter, { id: string; label: string }[]> = {
     { id: "DRAW", label: "Draw Matches (X)" },
     { id: "TOTAL_GOALS", label: "Over / Under Goals" },
     { id: "BTTS", label: "Both Teams Score" },
+    { id: "DOUBLE_CHANCE", label: "Double Chance (1X/X2/12)" },
     { id: "1H_TOTALS", label: "1st Half O/U" },
   ],
   CRICKET: [
