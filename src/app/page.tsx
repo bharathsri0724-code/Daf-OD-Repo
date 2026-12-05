@@ -679,6 +679,9 @@ export default function SportsbookTerminalPage() {
   const [isSelectedSportGamesCollapsed, setIsSelectedSportGamesCollapsed] = useState<boolean>(false);
   const [isAllGamesSectionCollapsed, setIsAllGamesSectionCollapsed] = useState<boolean>(false);
   const [activeRunningGameId, setActiveRunningGameId] = useState<string | null>(null);
+  const [inPlaySport, setInPlaySport] = useState<SportFilter>("ALL");
+  const [inPlayMarket, setInPlayMarket] = useState<string>("ALL");
+  const [expandedInPlayGameId, setExpandedInPlayGameId] = useState<string | null>(null);
   const [liveTierFilter, setLiveTierFilter] = useState<"ALL" | "STRONG" | "VALUE" | "HOLD" | "AVOID">("ALL");
   const [loadingData, setLoadingData] = useState(false);
   const [autoSync, setAutoSync] = useState<boolean>(() => {
@@ -1815,7 +1818,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
     const q = searchQuery.trim().toLowerCase();
     return liveScores.filter((s) => {
       if (!s.isLive) return false;
-      if (selectedSport !== "ALL" && detectSport((s as { sport?: string }).sport, s.leagueName) !== selectedSport) {
+      if (inPlaySport !== "ALL" && detectSport((s as { sport?: string }).sport, s.leagueName) !== selectedSport) {
         return false;
       }
       if (!q) return true;
@@ -1895,7 +1898,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         `${line.league || ""} ${line.home_team || ""} ${line.away_team || ""}`
       );
       const lineMarketType = (line as { market_type?: string }).market_type;
-      if (selectedSport !== "ALL" && lineSport !== selectedSport) {
+      if (inPlaySport !== "ALL" && lineSport !== selectedSport) {
         return false;
       }
       if (!matchesSelectedMarket(selectedMarket, lineMarketType, line.outcome_name, line.point)) {
@@ -2015,7 +2018,7 @@ function getAvailableMarketsForSport(sport: SportFilter) {
         (line as { sport?: string }).sport,
         liveMatch?.leagueName || line.league
       );
-      if (selectedSport !== "ALL" && lineSport !== selectedSport) {
+      if (inPlaySport !== "ALL" && lineSport !== selectedSport) {
         continue;
       }
       if ((activeTab === "LIVE_FEED" || activeTab === "IN_PLAY") && !line.is_live_window && !liveMatch?.isLive) {
@@ -2257,7 +2260,7 @@ const latestTickMs = useMemo(() => {
             .filter(Boolean)
             .join(" | ")
         );
-        if (selectedSport !== "ALL" && itemSport !== selectedSport) {
+        if (inPlaySport !== "ALL" && itemSport !== selectedSport) {
           return false;
         }
         if (
@@ -3199,7 +3202,7 @@ const latestTickMs = useMemo(() => {
                 </button>
               );
             })}
-            {(selectedSport !== "ALL" || selectedMarket !== "ALL") && (
+            {(inPlaySport !== "ALL" || selectedMarket !== "ALL") && (
               <button
                 type="button"
                 onClick={() => {
@@ -3604,10 +3607,10 @@ const latestTickMs = useMemo(() => {
               });
             }
 
-            const selectedSportGames =
-              selectedSport === "ALL"
+            const scopedInPlayGames =
+              inPlaySport === "ALL"
                 ? allUniqueGames
-                : allUniqueGames.filter((g) => g.sport === selectedSport);
+                : allUniqueGames.filter((g) => g.sport === inPlaySport);
 
             const buildGameMarkets = (game: (typeof allUniqueGames)[number]) => {
               const sameMatchLines = allFeatures.filter(
@@ -3668,7 +3671,7 @@ const latestTickMs = useMemo(() => {
                   games.map((game) => {
                     const isExpanded = activeRunningGameId === game.id;
                     const pred = resolvePredictionBadge(game.edgePct, game.odds || 1.85);
-                    const hideTiers = game.sport === "FOOTBALL" || selectedSport === "FOOTBALL";
+                    const hideTiers = game.sport === "FOOTBALL" || inPlaySport === "FOOTBALL";
                     const markets = isExpanded ? buildGameMarkets(game) : [];
 
                     return (
@@ -3772,7 +3775,7 @@ const latestTickMs = useMemo(() => {
                       { id: "ICE_HOCKEY", label: "Ice Hockey" },
                     ] as { id: SportFilter; label: string }[]
                   ).map((opt) => {
-                    const active = selectedSport === opt.id;
+                    const active = inPlaySport === opt.id;
                     return (
                       <button
                         key={opt.id}
@@ -3803,18 +3806,18 @@ const latestTickMs = useMemo(() => {
                 {/* Row 2: In-Play Games Caption + Collapse/Expand Controls */}
                 <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-neutral-200 pt-2 dark:border-neutral-800">
                   <h3 className="text-sm font-bold tracking-tight text-neutral-900 dark:text-neutral-100">
-                    In-Play Games ({selectedSportGames.length})
+                    In-Play Games ({scopedInPlayGames.length})
                   </h3>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {selectedSport !== "ALL" && (
+                    {inPlaySport !== "ALL" && (
                       <button
                         type="button"
                         onClick={() => setIsSelectedSportGamesCollapsed((prev) => !prev)}
                         className="rounded-md border border-neutral-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-neutral-800 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
                       >
                         {isSelectedSportGamesCollapsed
-                          ? `Expand ${selectedSport}`
-                          : `Collapse ${selectedSport}`}
+                          ? `Expand ${inPlaySport}`
+                          : `Collapse ${inPlaySport}`}
                       </button>
                     )}
                     <button
@@ -3828,10 +3831,10 @@ const latestTickMs = useMemo(() => {
                 </div>
 
                 {/* Selected Sport Unique Games List */}
-                {!isSelectedSportGamesCollapsed && renderGamesList(selectedSportGames)}
+                {!isSelectedSportGamesCollapsed && renderGamesList(scopedInPlayGames)}
 
                 {/* All Unique Live Games List (Collapsed by default when a single sport is selected so it doesn't duplicate) */}
-                {selectedSport !== "ALL" && (
+                {inPlaySport !== "ALL" && (
                   <div className="pt-2">
                     <div className="mb-1.5 flex w-full items-center justify-between">
                       <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
