@@ -3771,6 +3771,7 @@ const latestTickMs = useMemo(() => {
 {!isMiddleBoardCollapsed && (
           <>
                     {leagueGroups.length === 0 ? (
+          {leagueGroups.length === 0 ? (
             activeTab !== "LIVE_FEED" && activeTab !== "IN_PLAY" ? (
             <div className="rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-8 text-center text-xs text-neutral-600">
               No matching Dafabet Over/Under matches found for the active tab, window, date, or filters.
