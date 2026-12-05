@@ -3170,16 +3170,16 @@ const latestTickMs = useMemo(() => {
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 xl:w-[360px] shrink-0">
-                                  {primaryLines.map((line) =>
-                                    renderLineButton(line, activeLine?.key, setSelectedLineKey)
+                                  {primaryLines.map((line, idx) =>
+                                    renderLineButton(line, activeLine?.key, setSelectedLineKey, `primary-${idx}-${line.key}`)
                                   )}
                                 </div>
                               </div>
 
                               {isMoreOpen && extraLines.length > 0 && (
                                 <div className="mt-3 pt-3 border-t border-[#e2e8f0] grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                                  {extraLines.map((line) =>
-                                    renderLineButton(line, activeLine?.key, setSelectedLineKey)
+                                  {extraLines.map((line, idx) =>
+                                    renderLineButton(line, activeLine?.key, setSelectedLineKey, `extra-${idx}-${line.key}`)
                                   )}
                                 </div>
                               )}
@@ -3328,7 +3328,8 @@ const latestTickMs = useMemo(() => {
 function renderLineButton(
   line: LineFeature,
   selectedKey: string | null | undefined,
-  onSelect: (key: string) => void
+  onSelect: (key: string) => void,
+  reactKey?: string
 ) {
   const isSelected = selectedKey === line.key;
   const isWon = line.grade_status === "WON";
@@ -3349,9 +3350,8 @@ function renderLineButton(
     : "text-neutral-950";
 
   return (
-    <TerminalErrorBoundary>
+    <TerminalErrorBoundary key={reactKey ?? line.key}>
     <button
-      key={line.key}
       type="button"
       onClick={() => onSelect(line.key)}
       className={`flex items-center justify-between rounded-xl px-3 py-2 text-left border transition ${cardTone} ${
