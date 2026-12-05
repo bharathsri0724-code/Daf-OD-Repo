@@ -682,6 +682,14 @@ export default function SportsbookTerminalPage() {
   const [inPlaySport, setInPlaySport] = useState<SportFilter>("ALL");
   const [inPlayMarket, setInPlayMarket] = useState<string>("ALL");
   const [expandedInPlayGameId, setExpandedInPlayGameId] = useState<string | null>(null);
+  const [inPlaySlipOverride, setInPlaySlipOverride] = useState<{
+    key: string;
+    matchLabel: string;
+    marketLabel: string;
+    detailLabel: string;
+    odds: number;
+    tierLabel: string;
+  } | null>(null);
   const [liveTierFilter, setLiveTierFilter] = useState<"ALL" | "STRONG" | "VALUE" | "HOLD" | "AVOID">("ALL");
   const [loadingData, setLoadingData] = useState(false);
   const [autoSync, setAutoSync] = useState<boolean>(() => {
