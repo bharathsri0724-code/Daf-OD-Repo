@@ -499,11 +499,9 @@ function LineAnatomyBar({ line }: { line: LineFeature }) {
 function OddsSparkline({ values }: { values: number[] }) {
   if (!values || values.length < 2) {
     return (
-      {activeTab !== "LIVE_FEED" && activeTab !== "IN_PLAY" && (
-<div className="text-[11px] text-neutral-500">
+      <div className="text-[11px] text-neutral-500">
         Single snapshot captured — more ticks plot drift curve.
       </div>
-)}
     );
   }
   const min = Math.min(...values);
@@ -1770,7 +1768,9 @@ const SPORT_MARKETS: Record<SportFilter, { id: string; label: string }[]> = {
       if (selectedSport !== "ALL" && lineSport !== selectedSport) {
         continue;
       }
-
+      if ((activeTab === "LIVE_FEED" || activeTab === "IN_PLAY") && !line.is_live_window && !liveMatch?.isLive) {
+        continue;
+      }
       const resolvedOutcome = deriveFinalScoreAndOutcome(line, liveMatch);
       const derivedFinal = resolvedOutcome.finalScore;
 
