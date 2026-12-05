@@ -1099,6 +1099,82 @@ const SPORT_OPTIONS: { id: SportFilter; label: string }[] = [
   { id: "ICE_HOCKEY", label: "Ice Hockey" },
 ];
 
+function formatGameMarketTag(
+  marketType?: string | null,
+  outcomeName?: string | null,
+  point?: number | null
+): string {
+  const mt = String(marketType || "TOTAL_GOALS").toUpperCase();
+  const out = String(outcomeName || "").trim();
+  const outUpper = out.toUpperCase();
+  const ptStr = typeof point === "number" && Number.isFinite(point) && point > 0 ? ` ${point}` : "";
+
+  if (mt === "BTTS" || outUpper.includes("BTTS")) {
+    return out ? `BTTS ? ${out}` : "BTTS";
+  }
+  if (mt === "DOUBLE_CHANCE" || ["1X", "X2", "12"].includes(outUpper)) {
+    return out ? `DC ? ${out}` : "Double Chance";
+  }
+  if (mt === "DRAW" || outUpper === "DRAW" || outUpper === "X") {
+    return "1X2 ? Draw (X)";
+  }
+  if (mt === "HOME_AWAY_WIN" || mt === "1X2" || mt === "MATCH_WINNER") {
+    return out ? `1X2 ? ${out}` : "1X2 / Winner";
+  }
+  if (mt === "1H_TOTALS" || mt === "FIRST_HALF_TOTALS") {
+    const dir = outUpper === "UNDER" ? "U" : outUpper === "OVER" ? "O" : out;
+    return `1H O/U ? ${dir}${ptStr}`.trim();
+  }
+  if (mt === "POST_1ST_INN_WINNER" || mt === "POST_1ST_INNINGS_WINNER") {
+    return out ? `1st Inn Win ? ${out}` : "After 1st Inn Winner";
+  }
+  if (mt === "POST_TOSS_TOTAL_RUNS" || mt === "POST_TOSS_OU") {
+    const dir = outUpper === "UNDER" ? "U" : outUpper === "OVER" ? "O" : out;
+    return `Post-Toss Runs ? ${dir}${ptStr}`.trim();
+  }
+  if (mt === "1ST_INN_TOTAL_RUNS") {
+    const dir = outUpper === "UNDER" ? "U" : outUpper === "OVER" ? "O" : out;
+    return `1st Inn Runs ? ${dir}${ptStr}`.trim();
+  }
+  if (mt === "TOSS_WINNER") {
+    return out ? `Toss ? ${out}` : "Toss Winner";
+  }
+  if (mt === "SET_WINNER") {
+    return out ? `Set Win ? ${out}` : "Set Winner";
+  }
+  if (mt === "SET_SCORE" || mt === "MATCH_SCORE") {
+    return out ? `Score ? ${out}` : "Set / Match Score";
+  }
+  if (mt === "TOTAL_GAMES") {
+    const dir = outUpper === "UNDER" ? "U" : outUpper === "OVER" ? "O" : out;
+    return `Games O/U ? ${dir}${ptStr}`.trim();
+  }
+  if (mt === "SET1_GAMES") {
+    const dir = outUpper === "UNDER" ? "U" : outUpper === "OVER" ? "O" : out;
+    return `Set 1 O/U ? ${dir}${ptStr}`.trim();
+  }
+  if (mt === "QUARTER_WINNER") {
+    return out ? `Qtr Win ? ${out}` : "Quarter Winner";
+  }
+  if (mt === "QUARTER_SCORE") {
+    return out ? `Qtr Score ? ${out}` : "Quarter Score";
+  }
+  if (mt === "SPREAD" || mt === "SET_HANDICAP") {
+    return out ? `Hcap ? ${out}${ptStr}` : `Hcap${ptStr}`;
+  }
+  if (mt === "TEAM_TOTALS") {
+    const dir = outUpper === "UNDER" ? "U" : outUpper === "OVER" ? "O" : out;
+    return `Team O/U ? ${dir}${ptStr}`.trim();
+  }
+  if (mt === "TOTAL_POINTS") {
+    const dir = outUpper === "UNDER" ? "U" : outUpper === "OVER" ? "O" : out;
+    return `Pts O/U ? ${dir}${ptStr}`.trim();
+  }
+
+  const dir = outUpper === "UNDER" ? "U" : outUpper === "OVER" ? "O" : out;
+  return `O/U ? ${dir}${ptStr}`.trim();
+}
+
 function SportBadgeIcon({ sport }: { sport: SportFilter }) {
   switch (sport) {
     case "FOOTBALL":
