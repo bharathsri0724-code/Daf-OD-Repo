@@ -1362,7 +1362,7 @@ const latestTickMs = useMemo(() => {
               DQ
             </div>
             <div>
-              <div className="text-sm font-extrabold tracking-wide text-neutral-950">
+              <div className="text-lg sm:text-xl font-extrabold tracking-wide text-neutral-950">
                 DREAM QUANTUM TERMINAL
               </div>
               <div className="text-[11px] text-neutral-600">
@@ -1476,8 +1476,8 @@ const latestTickMs = useMemo(() => {
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs font-mono tabular-nums flex-nowrap">
-            <div className="h-7 px-3 rounded-full bg-rose-50 border border-rose-300 text-rose-800 inline-flex items-center gap-1">
+          <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums flex-nowrap">
+            <div className="h-7 px-2 rounded-full bg-rose-50 border border-rose-300 text-rose-800 inline-flex items-center gap-1">
               <span>Live</span>
               <span className="font-bold">{liveMatchCount}</span>
             </div>
@@ -1485,12 +1485,12 @@ const latestTickMs = useMemo(() => {
               <span>Lines</span>
               <span className="font-bold text-neutral-950">{filteredLines.length}</span>
             </div>
-            <div className="h-7 px-3 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 inline-flex items-center gap-1">
+            <div className="h-7 px-2 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 inline-flex items-center gap-1">
               <span>Steam</span>
               <span className="font-bold">{steamCount}</span>
             </div>
             {hitRatePct !== null && (
-              <div className="h-7 px-3 rounded-full bg-[#eef2f6] border border-[#cbd5e1] text-neutral-900 inline-flex items-center gap-1">
+              <div className="h-7 px-2 rounded-full bg-[#eef2f6] border border-[#cbd5e1] text-neutral-900 inline-flex items-center gap-1">
                 <span>Hit Rate</span>
                 <span className="font-bold text-emerald-700">
                   {hitRatePct}% ({settledWins}/{settledNonPushLines.length})
@@ -1617,7 +1617,7 @@ const latestTickMs = useMemo(() => {
             <select
               value={selectedPoint}
               onChange={(e) => setSelectedPoint(e.target.value)}
-              className="w-full rounded-xl bg-white border border-[#cbd5e1] px-3 py-2 text-xs font-mono text-neutral-900 focus:outline-none focus:border-neutral-700"
+              className="w-full rounded-xl bg-white border border-[#cbd5e1] px-2 py-1 text-[11px] font-mono text-neutral-900 focus:outline-none focus:border-neutral-700"
             >
               {points.map((pt) => (
                 <option key={pt} value={pt}>
@@ -1668,8 +1668,8 @@ const latestTickMs = useMemo(() => {
             </div>
           </div>
 
-          <label className="flex items-center justify-between rounded-xl bg-amber-50 border border-amber-300 px-3 py-2.5 cursor-pointer hover:border-amber-400 transition">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-950">
+          <label className="flex items-center justify-between rounded-xl bg-amber-50 border border-amber-300 px-2 py-1 cursor-pointer hover:border-amber-400 transition">
+            <span className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-950">
               <IconFlame />
               Steam Only (≤ -2%)
             </span>
