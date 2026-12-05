@@ -1360,7 +1360,18 @@ const latestTickMs = useMemo(() => {
           <div className="flex items-center gap-3 justify-self-start">
             <div>
               <div className="text-lg sm:text-xl font-extrabold tracking-wide text-neutral-950">
-                DREAM QUANTUM TERMINAL
+                                  <div className="inline-flex items-center gap-3 rounded-xl bg-[#0b1118] px-3 py-1.5 ring-1 ring-amber-400/60 shadow-sm mb-1">
+                    <img
+                      src="/dq-icon.png"
+                      alt="Dream Quantum Logo"
+                      className="h-10 w-auto object-contain shrink-0"
+                    />
+                    <img
+                      src="/dq-wordmark.png"
+                      alt="DREAM QUANTUM TERMINAL"
+                      className="h-8 sm:h-9 w-auto object-contain shrink-0"
+                    />
+                  </div>
               </div>
               <div className="text-[11px] text-neutral-600">
                 Dafabet Totals, Live Feed & Match Results ·{" "}
@@ -1499,6 +1510,18 @@ const latestTickMs = useMemo(() => {
       </header>
 
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1720px] w-full mx-auto">
+      {/* Dream Quantum shield background watermark */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden"
+      >
+        <img
+          src="/dq-icon.png"
+          alt=""
+          className="w-[440px] max-w-[65vw] h-auto object-contain opacity-[0.06] mix-blend-multiply"
+        />
+      </div>
+
         <aside className="lg:col-span-3 rounded-2xl bg-[#f8fafc] border border-[#cbd5e1] p-4 space-y-3.5 h-fit shadow-2xs">
           <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2.5">
             <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-neutral-900">
